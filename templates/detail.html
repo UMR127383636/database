@@ -1,0 +1,5 @@
+{% extends 'base.html' %}{% block body %}
+<a href="/">← 成果检索</a><h1>{{title}}</h1>
+{% for label,items in info.items() %}<h3>{{label}}</h3>{% if items %}<section><table><tr>{% for k in items[0] %}<th>{{k}}</th>{% endfor %}</tr>
+{% for item in items %}<tr>{% for v in item.values() %}<td>{{v if v!=none else '—'}}</td>{% endfor %}</tr>{% endfor %}</table></section>{% else %}暂无记录{% endif %}{% endfor %}
+{% endblock %}
