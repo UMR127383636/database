@@ -1,5 +1,5 @@
 USE tech6;
-SET NAMES utf8mb4;
+SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
 SET @topic=0,@src=0,@q='',@d1='',@d2='',@clock='申请';
 WITH selected AS (
  SELECT w.*,IF(w.kind='专利' AND @clock='公开',w.disclosed,w.dt) event_day
@@ -19,4 +19,5 @@ FROM works w JOIN v_topic x USING(kind,wid) JOIN topic t USING(topic_id)
 LEFT JOIN v_edges e USING(kind,wid) LEFT JOIN researcher r USING(researcher_id)
 LEFT JOIN institution i USING(institution_id) LEFT JOIN v_source s USING(kind,wid)
 LEFT JOIN data_source d USING(source_id)
-ORDER BY 主题,类别,编号,关系,人员,源记录;
+WHERE (@topic=0 OR x.topic_id=@topic)
+ORDER BY 主题,类别,编号,关系,人员,机构,源记录;

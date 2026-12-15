@@ -1,5 +1,5 @@
 USE tech6;
-SET NAMES utf8mb4;
+SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
 SET @topic=0,@src=0,@q='',@d1='',@d2='',@clock='申请';
 WITH selected AS (
  SELECT w.*,IF(w.kind='专利' AND @clock='公开',w.disclosed,w.dt) event_day

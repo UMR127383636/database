@@ -1,5 +1,6 @@
 USE tech6;
-SET NAMES utf8mb4;
+-- 教学模拟数据。仅在新建空库中执行一次，文献、标识和来源均为虚构。
+SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
 START TRANSACTION;
 INSERT INTO data_source VALUES
 (1,'学术文献库','公开数据库','生成式人工智能文献及作者','2022–2026','论文、人员、机构','全球'),
@@ -34,9 +35,9 @@ INSERT INTO patent_topic VALUES(1,1),(2,1),(2,2),(3,1),(3,3),(4,2);
 INSERT INTO paper_keyword VALUES(1,1,4),(2,2,5),(3,3,2),(3,1,NULL),(5,1,2);
 INSERT INTO patent_keyword VALUES(1,1,2),(2,2,3),(4,2,NULL);
 INSERT INTO source_record(source_id,inner_record_id,object_type,original_name,paper_id,verify_status,verify_basis,collect_batch)
-SELECT 1,CONCAT('P',paper_id),'论文',paper_title,paper_id,'已核验','题名、作者和日期逐项比对','A' FROM paper WHERE paper_id<>4;
+SELECT 1,CONCAT('P',paper_id),'论文',paper_title,paper_id,'已核验','题名、作者和日期逐项比对','A' FROM paper WHERE paper_id<>4 ORDER BY paper_id;
 INSERT INTO source_record(source_id,inner_record_id,object_type,original_name,patent_id,verify_status,verify_basis,collect_batch)
-SELECT IF(patent_id=3,2,3),patent_apply_id,'专利',patent_title,patent_id,'已核验','申请标识一致','B' FROM patent;
+SELECT IF(patent_id=3,2,3),patent_apply_id,'专利',patent_title,patent_id,'已核验','申请标识一致','B' FROM patent ORDER BY patent_id;
 INSERT INTO source_record VALUES
 (30,2,'P1','https://example.org/p1','论文','低资源场景下的检索增强生成','作者 Yao Lin','C','已核验',1,NULL,NULL,NULL,'DOI 一致'),
 (31,2,'P4',NULL,'论文','低资源场景下的检索增强生成',NULL,'C','已核验',4,NULL,NULL,NULL,'汇交作者已确认独立条目，跨库重复性待复查'),

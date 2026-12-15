@@ -1,5 +1,5 @@
 USE tech6;
-SET NAMES utf8mb4;
+SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
 -- 页面总览与核验队列
 SELECT (SELECT COUNT(*) FROM paper) 论文,(SELECT COUNT(*) FROM patent) 专利,
  (SELECT COUNT(*) FROM researcher) 人员,(SELECT COUNT(*) FROM institution) 机构,
@@ -8,18 +8,18 @@ SELECT * FROM v_review ORDER BY target_id IS NULL DESC,source_locator DESC;
 SELECT * FROM data_source ORDER BY source_id;
 SELECT * FROM topic ORDER BY topic_id;
 -- 论文及专利详情示例
-SET @id=1;
-SELECT * FROM paper WHERE paper_id=@id;
-SELECT * FROM patent WHERE patent_id=@id;
-SELECT * FROM paper_raw_affiliation WHERE paper_id=@id;
-SELECT * FROM paper_keyword JOIN keyword USING(keyword_id) WHERE paper_id=@id;
-SELECT * FROM patent_keyword JOIN keyword USING(keyword_id) WHERE patent_id=@id;
-SELECT * FROM v_review WHERE paper_id=@id OR patent_id=@id;
-SELECT * FROM v_topic JOIN topic USING(topic_id) WHERE wid=@id;
+SET @kind='论文', @id=1;
+SELECT * FROM paper WHERE @kind='论文' AND paper_id=@id;
+SELECT * FROM patent WHERE @kind='专利' AND patent_id=@id;
+SELECT * FROM paper_raw_affiliation WHERE @kind='论文' AND paper_id=@id;
+SELECT * FROM paper_keyword JOIN keyword USING(keyword_id) WHERE @kind='论文' AND paper_id=@id;
+SELECT * FROM patent_keyword JOIN keyword USING(keyword_id) WHERE @kind='专利' AND patent_id=@id;
+SELECT * FROM v_review WHERE object_type=@kind AND target_id=@id;
+SELECT * FROM v_topic JOIN topic USING(topic_id) WHERE kind=@kind AND wid=@id;
 SELECT e.*,standard_name,inst_name,author_order FROM v_edges e
  LEFT JOIN researcher USING(researcher_id) LEFT JOIN institution USING(institution_id)
  LEFT JOIN paper_writer w ON e.kind='论文' AND w.paper_id=e.wid AND w.researcher_id=e.researcher_id
- WHERE wid=@id ORDER BY kind,author_order;
+ WHERE kind=@kind AND wid=@id ORDER BY kind,author_order;
 -- 演示核验，末尾回滚
 START TRANSACTION;
 SELECT * FROM source_record WHERE source_locator=36 AND verify_status='待核验' FOR UPDATE;

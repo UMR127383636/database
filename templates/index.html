@@ -16,7 +16,7 @@
 <details><summary>新增{{meta[tab][0]}}</summary>
 <form method="post" action="/add"><input type="hidden" name="token" value="{{session.token}}"><input type="hidden" name="tab" value="{{tab}}">
 {% for k,typ,req,desc in meta[tab][1] if k!=meta[tab][2] and not (tab=='source_record' and k in ['verify_status','verify_basis','researcher_id','paper_id','patent_id','institution_id']) %}
-<label>{{desc}}{{' *' if req=='必填'}}{% if k=='object_type' %}<select name="{{k}}">{% for type in ['论文','专利','人员','机构'] %}<option>{{type}}</option>{% endfor %}</select>{% else %}<input name="{{k}}" type="{{'date' if typ=='DATE' else 'number' if typ=='INT' else 'text'}}" {{'required' if req=='必填'}}>{% endif %}</label>{% endfor %}<button>保存新增</button></form></details><p>最多显示 200 行。新源记录统一进入待核验列表。</p>
+<label>{{desc}}{{' *' if req=='必填'}}{% if k=='object_type' %}<select name="{{k}}">{% for type in ['论文','专利','人员','机构'] %}<option>{{type}}</option>{% endfor %}</select>{% else %}<input name="{{k}}" {% if typ=='INT' %}min="1" step="1"{% endif %} type="{{'date' if typ=='DATE' else 'number' if typ=='INT' else 'text'}}" {{'required' if req=='必填'}}>{% endif %}</label>{% endfor %}<button>保存新增</button></form></details><p>最多显示 200 行。新源记录统一进入待核验列表。</p>
 {% endif %}
 {% if n==2 and rows %}
 <section class="plot"><strong>年度成果量</strong>　<span>● 论文</span>　<i>● 专利</i>
@@ -27,8 +27,10 @@
 {% if n==7 %}
 {% for r in rows %}<section class="record"><b>#{{r.source_locator}}　{{r.object_type}} · {{r.original_name or '未命名'}}</b>　<em>{{r.match_state}}</em>
 <p>{{r.data_source_name}} / {{r.inner_record_id}}　 批次 {{r.collect_batch or '—'}}　{{r.source_url or ''}}　{{r.original_content or ''}}</p>
-{% if r.verify_status=='待核验' %}<form method="post" action="/review"><input type="hidden" name="id" value="{{r.source_locator}}"><input type="hidden" name="token" value="{{session.token}}">
-<select name="target" required><option value="">选择对应实体</option><option value="0">证据不足，保留未匹配</option>{% for item in choices[r.object_type] %}<option value="{{item.id}}">#{{item.id}} {{item.label}} · {{item.code or '无外部标识'}}</option>{% endfor %}</select>
+{% if r.target_id is none %}
+{% if r.verify_status=='已核验' %}<p>上次未匹配原因：{{r.verify_basis}}。有新证据后，可选择对应实体并填写新的核验依据。</p>{% endif %}
+<form method="post" action="/review"><input type="hidden" name="previous" value="{{r.verify_status}}"><input type="hidden" name="id" value="{{r.source_locator}}"><input type="hidden" name="token" value="{{session.token}}">
+<select name="target" required><option value="">选择对应实体</option>{% if r.verify_status=='待核验' %}<option value="0">证据不足，保留未匹配</option>{% endif %}{% for item in choices[r.object_type] %}<option value="{{item.id}}">#{{item.id}} {{item.label}} · {{item.code or '无外部标识'}}</option>{% endfor %}</select>
 <input name="basis" required maxlength="500" placeholder="填写依据或未匹配原因"><button>确认核验</button></form>
 {% else %}{{'对应编号 #'~r.target_id if r.target_id else '未匹配'}}　{{r.verify_basis}}{% endif %}</section>{% endfor %}
 {% elif rows %}

@@ -1,5 +1,5 @@
 USE tech6;
-SET NAMES utf8mb4;
+SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
 -- 所有模板均已注释。按列替换问号并取消对应行注释后单独执行。
 -- 数据源
 -- INSERT INTO data_source (data_source_name, source_type, coverage_scope, coverage_year, coverage_doc_type, coverage_region) VALUES (?, ?, ?, ?, ?, ?);
