@@ -6,6 +6,10 @@
 
 仓库管理员可在 Settings → Pages → Deploy from a branch 选择 main 和 / (root)，保存后等待 GitHub 完成部署。预期地址为 https://umr127383636.github.io/database/ 。请勿在公开仓库保存密码、真实用户数据或私密报告。
 
+## 单文件 SQL（推荐用于课程检查）
+
+直接下载 [`tech6_complete.sql`](tech6_complete.sql)，在 MySQL Workbench 连接本地 MySQL 后打开并执行全文。首次执行须确认 `tech6` 数据库尚不存在。整合版包含建库、20 张基本表、模拟数据、6 个视图、Q1 至 Q6、维护示例和注释模板，无需另行导入数据。已在 MySQL 8.0.46 的独立测试库中验证。已有数据库请仅执行需要的查询脚本，勿重复初始化。整合版与 `sql/` 分文件版二选一，无须重复执行；手工导入后本地系统启动选择 N。
+
 ## Windows 快速启动
 
 1. 启动 MySQL 8.0.16 以上的 8.0 系列服务器，确认端口 3306，安装 Python 3.10+ 和 py 启动器。实测 MySQL 8.0.46。仅安装 Workbench 不含服务端。
