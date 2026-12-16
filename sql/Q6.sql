@@ -1,6 +1,7 @@
 USE tech6;
 SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
 SET @topic=0,@src=0,@q='',@d1='',@d2='',@clock='申请';
+SET SESSION group_concat_max_len = 1048576;
 WITH nameset AS (
  SELECT institution_id,inst_name nm FROM institution
  UNION SELECT institution_id,alias_name FROM institution_alias

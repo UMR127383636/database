@@ -1,5 +1,9 @@
 USE tech6;
 SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
+SET SESSION sql_mode = 'STRICT_TRANS_TABLES,NO_ZERO_DATE,NO_ZERO_IN_DATE,ONLY_FULL_GROUP_BY,NO_ENGINE_SUBSTITUTION';
+SET SESSION foreign_key_checks = 1;
+SET SESSION unique_checks = 1;
+SET SESSION group_concat_max_len = 1048576;
 -- 页面总览与核验队列
 SELECT (SELECT COUNT(*) FROM paper) 论文,(SELECT COUNT(*) FROM patent) 专利,
  (SELECT COUNT(*) FROM researcher) 人员,(SELECT COUNT(*) FROM institution) 机构,

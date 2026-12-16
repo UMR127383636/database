@@ -29,6 +29,10 @@
 
 初始化只做一次。如需无样例空库，用 app.py --init --empty 代替第三步并跳过样例测试。已有 tech6 时初始化程序会退出，不覆盖原库。若初始化中断，DDL 已提交的部分不会自动回滚，先核查已有表。不要在已有同名库中强行续跑。单独导入时，使用支持 UTF-8 的 MySQL Workbench 依次完整执行 sql/01_schema.sql、02_demo.sql、03_views.sql。手工执行前确认不存在 tech6，遇错停止。手工导入成功后不再执行 --init。
 
+## 数据库完整性与第三范式
+
+逐表函数依赖及完整性审查见 [docs/database_integrity.md](docs/database_integrity.md)。在原始演示库中可运行 `python verify_integrity.py`（使用已有 PyMySQL 依赖），复核约束、合法边界及 Q1—Q6。测试事务回滚（自增编号可能产生空洞），不用于已有业务数据的数据库。实测记录见 [docs/integrity_tests.txt](docs/integrity_tests.txt)。独立查询脚本的筛选变量仍在第三行。
+
 ## 操作与验收
 
 - Q1 至 Q6 的脚本各自可在建好视图后独立执行。调整第三行变量即可。@topic、@src 是编号，0 表示不限。@q 是题名片段，@d1、@d2 为含边界的 YYYY-MM-DD，空字符串不限。@clock 取申请或公开。Q6 固定全库。

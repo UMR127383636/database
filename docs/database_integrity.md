@@ -1,0 +1,56 @@
+# 数据库完整性、鲁棒性与第三范式审查
+
+## 设计与范围
+本库用于生成式人工智能领域科技情报课程项目。统一实体、原始来源记录及关系表独立存储，20 张基本表与 6 个视图保持不变。Q1—Q6 业务功能不变。通过以下约束和测试验证设计，不将模拟数据视为真实科研统计。
+
+## 第三范式（3NF）检查
+以题目给出的业务语义确定函数依赖。1NF 要求字段是当前业务粒度下的单值；2NF 要求非主属性完全依赖候选键；3NF 要求每个非平凡函数依赖 X → A 的决定因素 X 是超键，或 A 是主属性。表内可能存在多个候选键，不仅检查主键。
+
+| 基本表 | 主键或组合主键 | 主要函数依赖与说明 |
+|---|---|---|
+| data_source | source_id | source_id → 名称、来源类型、覆盖范围；唯一且非空的名称也是候选键 |
+| paper | paper_id | paper_id → DOI、标题、发表日期、摘要、载体；已知 DOI 唯一 |
+| patent | patent_id | patent_id → 申请标识、名称、申请日、公开日、公告号、摘要；申请标识是候选键，已知公告号唯一 |
+| researcher | researcher_id | researcher_id → 标准姓名、ORCID；已知 ORCID 唯一 |
+| institution | institution_id | institution_id → 标准机构名、地区、ROR；已知 ROR 唯一 |
+| topic | topic_id | topic_id → 主题名称、说明；唯一非空主题名也是候选键 |
+| keyword | keyword_id | keyword_id → 规范关键词、说明；唯一非空规范关键词也是候选键 |
+| source_record | source_locator | source_locator → 原始信息、记录类型、核验状态、核验依据及关联目标；(source_id,inner_record_id) 也是候选键 |
+| researcher_alias | (researcher_id,alias_name) | 每个别名单独一行，无非键属性 |
+| institution_alias | (institution_id,alias_name) | 每个别名单独一行，无非键属性 |
+| paper_writer | (paper_id,researcher_id) | (paper_id,researcher_id) → author_order,signed_name；(paper_id,author_order) 也是候选键；署名是该论文中的原始形式 |
+| paper_affiliation | (paper_id,researcher_id,institution_id) | 一行对应一个论文作者的署名机构；无非键属性 |
+| paper_raw_affiliation | (paper_id,researcher_id,raw_name) | 一行对应一个原始署名机构；无非键属性 |
+| patent_inventor | (patent_id,researcher_id) | 一行对应一个发明关系；无非键属性 |
+| patent_applicant_person | (patent_id,researcher_id) | 一行对应一个个人申请关系；无非键属性 |
+| patent_applicant_org | (patent_id,institution_id) | 一行对应一个机构申请关系；无非键属性 |
+| paper_topic | (paper_id,topic_id) | 无非键属性 |
+| patent_topic | (patent_id,topic_id) | 无非键属性 |
+| paper_keyword | (paper_id,keyword_id) | (paper_id,keyword_id) → word_freq；词频是该成果内该词的频次 |
+| patent_keyword | (patent_id,keyword_id) | (patent_id,keyword_id) → word_freq；词频是该成果内该词的频次 |
+
+说明：
+- 已知自然标识受 UNIQUE 约束，允许未知值 NULL 的自然标识不作为整个关系的候选键。重名不是函数依赖，不将人员名称或机构名称设为唯一。
+- 作者、申请人、机构、主题、关键词、别名均以关联表表示，不在规范实体列中存储 ID 列表。覆盖年份、地域、文献范围及原始内容是描述性元数据，不作为可拆分关联 ID 或独立枚举成员参与统计；如未来需要按覆盖范围的单个成员检索，应再将描述拆成独立关系。本题只要求记录覆盖范围。
+- 作者署名和标准姓名的业务语义不同，同一人可以在不同论文中使用不同署名。原始源记录中的名称、内容也不是规范标题或规范名称的副本，而是可追溯的原始值。
+- object_type 是源记录原始分类，即使尚未匹配亦存在，不由规范实体的名称推导。CHECK 保证匹配后的分类、目标外键和核验状态一致。match_state 在视图中派生，不物理重复存储。
+- 规范实体与来源信息通过 source_id 与关联目标建立联系，不在源记录内另存数据源名称、规范实体名称等从其他表直接决定的属性。
+- 因此在本题明确的业务函数依赖与字段粒度下，基本表满足 1NF、2NF、3NF。查询视图为分析结果，可连接、聚合；不能以其展示字段重复为由认定基本表不符合范式。3NF 是逻辑设计判断，测试通过不能代替函数依赖分析。
+
+## 完整性与鲁棒性
+| 项目 | 实现 |
+|---|---|
+| 实体完整性 | 所有基本表有主键，核心实体采用代理键 |
+| 参照完整性 | 外键约束防止孤立联系，署名机构关联论文作者组合键；默认 RESTRICT 阻止删除仍被引用的记录 |
+| 域完整性 | NOT NULL、类型、ENUM、正位次和词频、非空白字段及日期先后 CHECK |
+| 业务唯一性 | 自然键、源内编号联合唯一、作者位次及关系组合键约束 |
+| 多源身份核验 | 至多一个同类目标，待核验不可有目标，已核验必有依据，允许已核验未匹配 |
+| 缺失数据 | 未知 DOI/ORCID/ROR、公告号、公开日期等保留 NULL；尚无必要核心字段的原始记录可继续留在源记录中 |
+| 事务 | 模拟数据和维护使用事务；核验操作加行锁，示例回滚；DDL 可能隐式提交，初始化只在不存在的 tech6 上执行 |
+| 会话与导入 | 分文件建库、示例数据、维护和应用连接均明确启用严格模式及外键、唯一性检查；样例插入明确列名 |
+| 统计 | 以规范 ID 去重，区分发表、申请、公开日期；Q1—Q6 单独执行也设置与整合版相同的 GROUP_CONCAT 长度上限 |
+| 安全边界 | SQL 与应用只用于本机教学，不能防止拥有 ALTER/DROP 或关闭外键检查权限的管理员绕过约束；禁止对真实生产数据库直接运行课程初始化 |
+| 数据质量 | Q6 报告同名疑似重复、缺失字段及未匹配记录，不自动认定同名即同实体 |
+
+## 复核方法
+MySQL 8.0.46 实测。先在独立空环境导入 tech6_complete.sql 或依次执行 sql/01_schema.sql、02_demo.sql、03_views.sql，不能两种方法都在同一库初始化。随后运行原 verify.py（包括系统功能）；新增 verify_integrity.py 实测数据库层约束和合法边界，所有测试 DML 回滚（自增编号可能产生空洞），仅适用于初始化样例库。整合版与分文件版分别独立导入后均通过 64 项专项测试。结果见 docs/integrity_tests.txt。

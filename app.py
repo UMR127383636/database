@@ -63,7 +63,7 @@ def connect(init=False):
         charset="utf8mb4",
         collation="utf8mb4_unicode_ci",
         cursorclass=DictCursor,
-        init_command="SET SESSION sql_mode='STRICT_TRANS_TABLES,NO_ZERO_DATE,NO_ZERO_IN_DATE,ONLY_FULL_GROUP_BY,NO_ENGINE_SUBSTITUTION',SESSION group_concat_max_len=1048576",
+        init_command="SET SESSION sql_mode='STRICT_TRANS_TABLES,NO_ZERO_DATE,NO_ZERO_IN_DATE,ONLY_FULL_GROUP_BY,NO_ENGINE_SUBSTITUTION',SESSION group_concat_max_len=1048576,SESSION foreign_key_checks=1,SESSION unique_checks=1",
     )
 
 
