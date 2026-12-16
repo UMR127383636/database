@@ -1,14 +1,9 @@
--- 第六组：面向科技情报分析的多源数据融合与知识关联数据库系统设计
--- 分析领域：生成式人工智能
--- MySQL 8.0.16+；在独立的空环境中执行，tech6 不应已存在。
--- 本文件只包含基本表、完整性约束及 Q1 至 Q6 查询。
--- 不插入测试数据、不创建持久视图；WITH 表达式只在当前查询中有效。
--- 首次运行 Q1 至 Q6 将返回空结果。录入真实数据后，仅执行需要的查询段。
--- 不要在已有 tech6 中重复执行建库建表部分。
+-- 知源：生成式人工智能科技情报数据库（MySQL 8.0.16+）
+-- 首次在不存在 tech6 的空环境中执行。包含20张基本表、6个视图、Q1至Q6。
+-- 不含样例数据。若需测试，在新建空库中另执行 tests/demo_data.sql。
+-- 之后只需执行对应查询段，勿重复执行建库建表。
 
--- ============================================================
--- 一、数据库与20张基本表
--- ============================================================
+-- @section 01_schema.sql
 SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
 SET SESSION sql_mode = 'STRICT_TRANS_TABLES,NO_ZERO_DATE,NO_ZERO_IN_DATE,ONLY_FULL_GROUP_BY,NO_ENGINE_SUBSTITUTION';
 SET SESSION foreign_key_checks = 1;
@@ -252,77 +247,65 @@ CREATE TABLE patent_keyword (
   FOREIGN KEY (keyword_id) REFERENCES keyword (keyword_id)
 ) ENGINE=InnoDB COMMENT='专利关键词';
 
--- ============================================================
--- 二、六项查询
--- ============================================================
--- 每个查询独立运行，默认不限筛选。修改其 SET @... 参数行即可：
--- @topic 技术主题编号；@src 数据源编号（0 表示不限）
--- @q 题名片段（空字符串表示不限）
--- @d1、@d2 起止日期 YYYY-MM-DD（空字符串表示不限）
--- @clock 专利统计口径：申请 或 公开；论文始终按发表日统计
--- Q6 固定全库检查，不使用这些筛选参数。
--- WITH 是公共表表达式（CTE），不是 CREATE VIEW，不产生永久视图。
+-- @section 03_views.sql
+USE tech6;
+SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE OR REPLACE VIEW v_work AS
+SELECT '论文' kind,paper_id wid,paper_title title,publish_date dt,NULL disclosed,doi code,publish_medium medium FROM paper
+UNION ALL SELECT '专利',patent_id,patent_title,apply_date,public_date,patent_apply_id,public_notice_no FROM patent;
+CREATE OR REPLACE VIEW v_topic AS
+SELECT '论文' kind,paper_id wid,topic_id FROM paper_topic
+UNION ALL SELECT '专利',patent_id,topic_id FROM patent_topic;
+CREATE OR REPLACE VIEW v_source AS
+SELECT object_type kind,COALESCE(paper_id,patent_id) wid,source_id,source_locator FROM source_record
+WHERE paper_id IS NOT NULL OR patent_id IS NOT NULL;
+CREATE OR REPLACE VIEW v_org AS
+SELECT DISTINCT '论文' kind,paper_id wid,institution_id FROM paper_affiliation
+UNION ALL SELECT '专利',patent_id,institution_id FROM patent_applicant_org;
+CREATE OR REPLACE VIEW v_edges AS
+SELECT '论文' kind,w.paper_id wid,'撰写' relation_name,w.researcher_id,a.institution_id,w.signed_name signature
+FROM paper_writer w LEFT JOIN paper_affiliation a USING(paper_id,researcher_id)
+UNION ALL SELECT '专利',patent_id,'发明',researcher_id,NULL,NULL FROM patent_inventor
+UNION ALL SELECT '专利',patent_id,'个人申请',researcher_id,NULL,NULL FROM patent_applicant_person
+UNION ALL SELECT '专利',patent_id,'机构申请',NULL,institution_id,NULL FROM patent_applicant_org;
+CREATE OR REPLACE VIEW v_review AS
+SELECT s.*,d.data_source_name,COALESCE(paper_id,patent_id,researcher_id,institution_id) target_id,
+CASE WHEN verify_status='待核验' THEN '待核验'
+WHEN COALESCE(paper_id,patent_id,researcher_id,institution_id) IS NULL THEN '已核验未匹配'
+ELSE '已匹配' END match_state FROM source_record s JOIN data_source d USING(source_id);
 
--- ============================================================
--- Q1 论文与专利检索
--- ============================================================
+-- @section Q1.sql
 USE tech6;
 SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
 SET @topic=0,@src=0,@q='',@d1='',@d2='',@clock='申请';
 SET SESSION group_concat_max_len = 1048576;
-WITH work_rows AS (
- SELECT '论文' kind,paper_id wid,paper_title title,publish_date dt,NULL disclosed,doi code,publish_medium medium FROM paper
- UNION ALL SELECT '专利',patent_id,patent_title,apply_date,public_date,patent_apply_id,public_notice_no FROM patent
-),
-topic_rows AS (
- SELECT '论文' kind,paper_id wid,topic_id FROM paper_topic
- UNION ALL SELECT '专利',patent_id,topic_id FROM patent_topic
-),
-source_rows AS (
- SELECT object_type kind,COALESCE(paper_id,patent_id) wid,source_id,source_locator FROM source_record
- WHERE paper_id IS NOT NULL OR patent_id IS NOT NULL
-),
-selected AS (
+WITH selected AS (
  SELECT w.*,IF(w.kind='专利' AND @clock='公开',w.disclosed,w.dt) event_day
- FROM work_rows w
+ FROM v_work w
  WHERE (@q='' OR LOCATE(@q,w.title)>0)
- AND (@topic=0 OR EXISTS (SELECT 1 FROM topic_rows t WHERE t.kind=w.kind AND t.wid=w.wid AND t.topic_id=@topic))
- AND (@src=0 OR EXISTS (SELECT 1 FROM source_rows s WHERE s.kind=w.kind AND s.wid=w.wid AND s.source_id=@src))
+ AND (@topic=0 OR EXISTS (SELECT 1 FROM v_topic t WHERE t.kind=w.kind AND t.wid=w.wid AND t.topic_id=@topic))
+ AND (@src=0 OR EXISTS (SELECT 1 FROM v_source s WHERE s.kind=w.kind AND s.wid=w.wid AND s.source_id=@src))
 ), works AS (
  SELECT * FROM selected WHERE (@d1='' OR event_day>=NULLIF(@d1,''))
  AND (@d2='' OR event_day<=NULLIF(@d2,''))
  AND (kind='论文' OR @clock='申请' OR event_day IS NOT NULL)
 )
 SELECT kind 类别,wid 编号,title 成果名称,dt 发表或申请日,disclosed 公开日,code DOI或申请号,medium 载体或公告号,
-(SELECT GROUP_CONCAT(topic_name ORDER BY topic_id SEPARATOR '、') FROM topic_rows t JOIN topic USING(topic_id) WHERE t.kind=w.kind AND t.wid=w.wid) 技术主题,
-(SELECT GROUP_CONCAT(DISTINCT data_source_name ORDER BY data_source_name SEPARATOR '、') FROM source_rows s JOIN data_source USING(source_id) WHERE s.kind=w.kind AND s.wid=w.wid) 数据来源
+(SELECT GROUP_CONCAT(topic_name ORDER BY topic_id SEPARATOR '、') FROM v_topic t JOIN topic USING(topic_id) WHERE t.kind=w.kind AND t.wid=w.wid) 技术主题,
+(SELECT GROUP_CONCAT(DISTINCT data_source_name ORDER BY data_source_name SEPARATOR '、') FROM v_source s JOIN data_source USING(source_id) WHERE s.kind=w.kind AND s.wid=w.wid) 数据来源
 FROM works w ORDER BY event_day DESC,kind,wid;
 
--- ============================================================
--- Q2 技术发展趋势
--- ============================================================
+-- @section Q2.sql
 USE tech6;
 SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
 SET @topic=0,@src=0,@q='',@d1='',@d2='',@clock='申请';
 SET SESSION group_concat_max_len = 1048576;
-WITH work_rows AS (
- SELECT '论文' kind,paper_id wid,paper_title title,publish_date dt,NULL disclosed,doi code,publish_medium medium FROM paper
- UNION ALL SELECT '专利',patent_id,patent_title,apply_date,public_date,patent_apply_id,public_notice_no FROM patent
-),
-topic_rows AS (
- SELECT '论文' kind,paper_id wid,topic_id FROM paper_topic
- UNION ALL SELECT '专利',patent_id,topic_id FROM patent_topic
-),
-source_rows AS (
- SELECT object_type kind,COALESCE(paper_id,patent_id) wid,source_id,source_locator FROM source_record
- WHERE paper_id IS NOT NULL OR patent_id IS NOT NULL
-),
-selected AS (
+WITH selected AS (
  SELECT w.*,IF(w.kind='专利' AND @clock='公开',w.disclosed,w.dt) event_day
- FROM work_rows w
+ FROM v_work w
  WHERE (@q='' OR LOCATE(@q,w.title)>0)
- AND (@topic=0 OR EXISTS (SELECT 1 FROM topic_rows t WHERE t.kind=w.kind AND t.wid=w.wid AND t.topic_id=@topic))
- AND (@src=0 OR EXISTS (SELECT 1 FROM source_rows s WHERE s.kind=w.kind AND s.wid=w.wid AND s.source_id=@src))
+ AND (@topic=0 OR EXISTS (SELECT 1 FROM v_topic t WHERE t.kind=w.kind AND t.wid=w.wid AND t.topic_id=@topic))
+ AND (@src=0 OR EXISTS (SELECT 1 FROM v_source s WHERE s.kind=w.kind AND s.wid=w.wid AND s.source_id=@src))
 ), works AS (
  SELECT * FROM selected WHERE (@d1='' OR event_day>=NULLIF(@d1,''))
  AND (@d2='' OR event_day<=NULLIF(@d2,''))
@@ -331,38 +314,17 @@ selected AS (
 SELECT YEAR(event_day) 年份,SUM(kind='论文') 论文数,SUM(kind='专利') 专利数
 FROM works GROUP BY YEAR(event_day) ORDER BY 年份;
 
--- ============================================================
--- Q3 研究人员分析
--- ============================================================
+-- @section Q3.sql
 USE tech6;
 SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
 SET @topic=0,@src=0,@q='',@d1='',@d2='',@clock='申请';
 SET SESSION group_concat_max_len = 1048576;
-WITH work_rows AS (
- SELECT '论文' kind,paper_id wid,paper_title title,publish_date dt,NULL disclosed,doi code,publish_medium medium FROM paper
- UNION ALL SELECT '专利',patent_id,patent_title,apply_date,public_date,patent_apply_id,public_notice_no FROM patent
-),
-topic_rows AS (
- SELECT '论文' kind,paper_id wid,topic_id FROM paper_topic
- UNION ALL SELECT '专利',patent_id,topic_id FROM patent_topic
-),
-source_rows AS (
- SELECT object_type kind,COALESCE(paper_id,patent_id) wid,source_id,source_locator FROM source_record
- WHERE paper_id IS NOT NULL OR patent_id IS NOT NULL
-),
-edge_rows AS (
- SELECT '论文' kind,w.paper_id wid,'撰写' relation_name,w.researcher_id,a.institution_id,w.signed_name signature
- FROM paper_writer w LEFT JOIN paper_affiliation a USING(paper_id,researcher_id)
- UNION ALL SELECT '专利',patent_id,'发明',researcher_id,NULL,NULL FROM patent_inventor
- UNION ALL SELECT '专利',patent_id,'个人申请',researcher_id,NULL,NULL FROM patent_applicant_person
- UNION ALL SELECT '专利',patent_id,'机构申请',NULL,institution_id,NULL FROM patent_applicant_org
-),
-selected AS (
+WITH selected AS (
  SELECT w.*,IF(w.kind='专利' AND @clock='公开',w.disclosed,w.dt) event_day
- FROM work_rows w
+ FROM v_work w
  WHERE (@q='' OR LOCATE(@q,w.title)>0)
- AND (@topic=0 OR EXISTS (SELECT 1 FROM topic_rows t WHERE t.kind=w.kind AND t.wid=w.wid AND t.topic_id=@topic))
- AND (@src=0 OR EXISTS (SELECT 1 FROM source_rows s WHERE s.kind=w.kind AND s.wid=w.wid AND s.source_id=@src))
+ AND (@topic=0 OR EXISTS (SELECT 1 FROM v_topic t WHERE t.kind=w.kind AND t.wid=w.wid AND t.topic_id=@topic))
+ AND (@src=0 OR EXISTS (SELECT 1 FROM v_source s WHERE s.kind=w.kind AND s.wid=w.wid AND s.source_id=@src))
 ), works AS (
  SELECT * FROM selected WHERE (@d1='' OR event_day>=NULLIF(@d1,''))
  AND (@d2='' OR event_day<=NULLIF(@d2,''))
@@ -370,40 +332,22 @@ selected AS (
 )
 SELECT r.researcher_id 人员编号,r.standard_name 研究人员,COUNT(DISTINCT w.wid) 发文量,
 GROUP_CONCAT(DISTINCT CONCAT(i.inst_name,' #',i.institution_id) ORDER BY i.inst_name SEPARATOR '、') 相关署名机构
-FROM works w JOIN edge_rows e USING(kind,wid)
+FROM works w JOIN v_edges e USING(kind,wid)
 JOIN researcher r USING(researcher_id) LEFT JOIN institution i USING(institution_id)
 WHERE w.kind='论文' GROUP BY r.researcher_id,r.standard_name
 ORDER BY 发文量 DESC,人员编号;
 
--- ============================================================
--- Q4 机构合作分析
--- ============================================================
+-- @section Q4.sql
 USE tech6;
 SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
 SET @topic=0,@src=0,@q='',@d1='',@d2='',@clock='申请';
 SET SESSION group_concat_max_len = 1048576;
-WITH work_rows AS (
- SELECT '论文' kind,paper_id wid,paper_title title,publish_date dt,NULL disclosed,doi code,publish_medium medium FROM paper
- UNION ALL SELECT '专利',patent_id,patent_title,apply_date,public_date,patent_apply_id,public_notice_no FROM patent
-),
-topic_rows AS (
- SELECT '论文' kind,paper_id wid,topic_id FROM paper_topic
- UNION ALL SELECT '专利',patent_id,topic_id FROM patent_topic
-),
-source_rows AS (
- SELECT object_type kind,COALESCE(paper_id,patent_id) wid,source_id,source_locator FROM source_record
- WHERE paper_id IS NOT NULL OR patent_id IS NOT NULL
-),
-org_rows AS (
- SELECT DISTINCT '论文' kind,paper_id wid,institution_id FROM paper_affiliation
- UNION ALL SELECT '专利',patent_id,institution_id FROM patent_applicant_org
-),
-selected AS (
+WITH selected AS (
  SELECT w.*,IF(w.kind='专利' AND @clock='公开',w.disclosed,w.dt) event_day
- FROM work_rows w
+ FROM v_work w
  WHERE (@q='' OR LOCATE(@q,w.title)>0)
- AND (@topic=0 OR EXISTS (SELECT 1 FROM topic_rows t WHERE t.kind=w.kind AND t.wid=w.wid AND t.topic_id=@topic))
- AND (@src=0 OR EXISTS (SELECT 1 FROM source_rows s WHERE s.kind=w.kind AND s.wid=w.wid AND s.source_id=@src))
+ AND (@topic=0 OR EXISTS (SELECT 1 FROM v_topic t WHERE t.kind=w.kind AND t.wid=w.wid AND t.topic_id=@topic))
+ AND (@src=0 OR EXISTS (SELECT 1 FROM v_source s WHERE s.kind=w.kind AND s.wid=w.wid AND s.source_id=@src))
 ), works AS (
  SELECT * FROM selected WHERE (@d1='' OR event_day>=NULLIF(@d1,''))
  AND (@d2='' OR event_day<=NULLIF(@d2,''))
@@ -411,43 +355,22 @@ selected AS (
 )
 SELECT CONCAT(i.inst_name,' #',i.institution_id) 机构甲,CONCAT(j.inst_name,' #',j.institution_id) 机构乙,
 IF(w.kind='论文','共同发文','共同申请') 合作类型,w.wid 成果编号,w.title 相关成果,w.event_day 统计日期
-FROM works w JOIN org_rows a USING(kind,wid)
-JOIN org_rows b ON a.kind=b.kind AND a.wid=b.wid AND a.institution_id<b.institution_id
+FROM works w JOIN v_org a USING(kind,wid)
+JOIN v_org b ON a.kind=b.kind AND a.wid=b.wid AND a.institution_id<b.institution_id
 JOIN institution i ON a.institution_id=i.institution_id JOIN institution j ON b.institution_id=j.institution_id
 ORDER BY 机构甲,机构乙,统计日期;
 
--- ============================================================
--- Q5 跨源关联查询
--- ============================================================
+-- @section Q5.sql
 USE tech6;
 SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
 SET @topic=0,@src=0,@q='',@d1='',@d2='',@clock='申请';
 SET SESSION group_concat_max_len = 1048576;
-WITH work_rows AS (
- SELECT '论文' kind,paper_id wid,paper_title title,publish_date dt,NULL disclosed,doi code,publish_medium medium FROM paper
- UNION ALL SELECT '专利',patent_id,patent_title,apply_date,public_date,patent_apply_id,public_notice_no FROM patent
-),
-topic_rows AS (
- SELECT '论文' kind,paper_id wid,topic_id FROM paper_topic
- UNION ALL SELECT '专利',patent_id,topic_id FROM patent_topic
-),
-source_rows AS (
- SELECT object_type kind,COALESCE(paper_id,patent_id) wid,source_id,source_locator FROM source_record
- WHERE paper_id IS NOT NULL OR patent_id IS NOT NULL
-),
-edge_rows AS (
- SELECT '论文' kind,w.paper_id wid,'撰写' relation_name,w.researcher_id,a.institution_id,w.signed_name signature
- FROM paper_writer w LEFT JOIN paper_affiliation a USING(paper_id,researcher_id)
- UNION ALL SELECT '专利',patent_id,'发明',researcher_id,NULL,NULL FROM patent_inventor
- UNION ALL SELECT '专利',patent_id,'个人申请',researcher_id,NULL,NULL FROM patent_applicant_person
- UNION ALL SELECT '专利',patent_id,'机构申请',NULL,institution_id,NULL FROM patent_applicant_org
-),
-selected AS (
+WITH selected AS (
  SELECT w.*,IF(w.kind='专利' AND @clock='公开',w.disclosed,w.dt) event_day
- FROM work_rows w
+ FROM v_work w
  WHERE (@q='' OR LOCATE(@q,w.title)>0)
- AND (@topic=0 OR EXISTS (SELECT 1 FROM topic_rows t WHERE t.kind=w.kind AND t.wid=w.wid AND t.topic_id=@topic))
- AND (@src=0 OR EXISTS (SELECT 1 FROM source_rows s WHERE s.kind=w.kind AND s.wid=w.wid AND s.source_id=@src))
+ AND (@topic=0 OR EXISTS (SELECT 1 FROM v_topic t WHERE t.kind=w.kind AND t.wid=w.wid AND t.topic_id=@topic))
+ AND (@src=0 OR EXISTS (SELECT 1 FROM v_source s WHERE s.kind=w.kind AND s.wid=w.wid AND s.source_id=@src))
 ), works AS (
  SELECT * FROM selected WHERE (@d1='' OR event_day>=NULLIF(@d1,''))
  AND (@d2='' OR event_day<=NULLIF(@d2,''))
@@ -456,35 +379,19 @@ selected AS (
 SELECT t.topic_name 主题,w.kind 类别,w.wid 编号,w.title 成果名称,e.relation_name 关系,
 CONCAT(r.standard_name,' #',r.researcher_id) 人员,e.signature 原署名,
 CONCAT(i.inst_name,' #',i.institution_id) 机构,d.data_source_name 来源,s.source_locator 源记录
-FROM works w JOIN topic_rows x USING(kind,wid) JOIN topic t USING(topic_id)
-LEFT JOIN edge_rows e USING(kind,wid) LEFT JOIN researcher r USING(researcher_id)
-LEFT JOIN institution i USING(institution_id) LEFT JOIN source_rows s USING(kind,wid)
+FROM works w JOIN v_topic x USING(kind,wid) JOIN topic t USING(topic_id)
+LEFT JOIN v_edges e USING(kind,wid) LEFT JOIN researcher r USING(researcher_id)
+LEFT JOIN institution i USING(institution_id) LEFT JOIN v_source s USING(kind,wid)
 LEFT JOIN data_source d USING(source_id)
 WHERE (@topic=0 OR x.topic_id=@topic)
 ORDER BY 主题,类别,编号,关系,人员,机构,源记录;
 
--- ============================================================
--- Q6 数据质量检查
--- ============================================================
+-- @section Q6.sql
 USE tech6;
 SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
 SET @topic=0,@src=0,@q='',@d1='',@d2='',@clock='申请';
 SET SESSION group_concat_max_len = 1048576;
-WITH work_rows AS (
- SELECT '论文' kind,paper_id wid,paper_title title,publish_date dt,NULL disclosed,doi code,publish_medium medium FROM paper
- UNION ALL SELECT '专利',patent_id,patent_title,apply_date,public_date,patent_apply_id,public_notice_no FROM patent
-),
-source_rows AS (
- SELECT object_type kind,COALESCE(paper_id,patent_id) wid,source_id,source_locator FROM source_record
- WHERE paper_id IS NOT NULL OR patent_id IS NOT NULL
-),
-review_rows AS (
- SELECT s.*,d.data_source_name,COALESCE(paper_id,patent_id,researcher_id,institution_id) target_id,
- CASE WHEN verify_status='待核验' THEN '待核验'
- WHEN COALESCE(paper_id,patent_id,researcher_id,institution_id) IS NULL THEN '已核验未匹配'
- ELSE '已匹配' END match_state FROM source_record s JOIN data_source d USING(source_id)
-),
-nameset AS (
+WITH nameset AS (
  SELECT institution_id,inst_name nm FROM institution
  UNION SELECT institution_id,alias_name FROM institution_alias
 )
@@ -499,7 +406,7 @@ UNION ALL SELECT '专利缺少字段',patent_id,patent_title,NULL,CONCAT_WS('、
 FROM patent p HAVING 说明<>''
 UNION ALL SELECT '缺少署名机构',paper_id,signed_name,researcher_id,IF(EXISTS(SELECT 1 FROM paper_raw_affiliation r WHERE r.paper_id=w.paper_id AND r.researcher_id=w.researcher_id),'仅保留原始机构名','未提供署名机构')
 FROM paper_writer w WHERE NOT EXISTS(SELECT 1 FROM paper_affiliation a WHERE a.paper_id=w.paper_id AND a.researcher_id=w.researcher_id)
-UNION ALL SELECT '成果无来源',wid,title,NULL,kind FROM work_rows w WHERE NOT EXISTS(SELECT 1 FROM source_rows s WHERE s.kind=w.kind AND s.wid=w.wid)
+UNION ALL SELECT '成果无来源',wid,title,NULL,kind FROM v_work w WHERE NOT EXISTS(SELECT 1 FROM v_source s WHERE s.kind=w.kind AND s.wid=w.wid)
 UNION ALL SELECT match_state,source_locator,original_name,NULL,CONCAT_WS(' · ',object_type,data_source_name,verify_basis)
-FROM review_rows WHERE target_id IS NULL
+FROM v_review WHERE target_id IS NULL
 ORDER BY 问题,编号,对照编号,对象;

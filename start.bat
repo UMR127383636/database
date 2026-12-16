@@ -18,7 +18,7 @@ if errorlevel 1 goto done
 :login
 set "DB_USER=root"
 set /p DB_USER=MySQL user [root]: 
-choice /C YN /M "First run - install demo database tech6"
+choice /C YN /M "First run - create empty database tech6"
 if errorlevel 3 goto done
 if errorlevel 2 goto serve
 if not errorlevel 1 goto done

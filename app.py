@@ -2,7 +2,6 @@
 
 import os, json, secrets, getpass, sys
 from pathlib import Path
-from datetime import date
 from flask import (
     Flask,
     request,
@@ -14,7 +13,7 @@ from flask import (
     url_for,
 )
 import pymysql
-from pymysql.cursors import DictCursor
+from db import connect, sql, install, query, read
 
 ROOT = Path(__file__).resolve().parent
 META = json.loads((ROOT / "schema.json").read_text(encoding="utf8"))
@@ -51,67 +50,6 @@ entities = {
     "机构": ("institution", "inst_name", "ror"),
     "人员": ("researcher", "standard_name", "orcid"),
 }
-
-
-def connect(init=False):
-    return pymysql.connect(
-        host=os.getenv("DB_HOST", "127.0.0.1"),
-        port=int(os.getenv("DB_PORT", "3306")),
-        user=os.getenv("DB_USER", "root"),
-        password=os.getenv("DB_PASSWORD", ""),
-        database=None if init else "tech6",
-        charset="utf8mb4",
-        collation="utf8mb4_unicode_ci",
-        cursorclass=DictCursor,
-        init_command="SET SESSION sql_mode='STRICT_TRANS_TABLES,NO_ZERO_DATE,NO_ZERO_IN_DATE,ONLY_FULL_GROUP_BY,NO_ENGINE_SUBSTITUTION',SESSION group_concat_max_len=1048576,SESSION foreign_key_checks=1,SESSION unique_checks=1",
-    )
-
-
-def sql(name):
-    return (ROOT / "sql" / name).read_text(encoding="utf8")
-
-
-def install(demo):
-    with connect(True) as db, db.cursor() as c:
-        c.execute("SHOW DATABASES LIKE 'tech6'")
-        if c.fetchone():
-            raise SystemExit("tech6 已存在，已停止初始化，未修改原库。")
-        for name in ["01_schema.sql", "03_views.sql"] + (
-            ["02_demo.sql"] if demo else []
-        ):
-            for stmt in sql(name).split(";"):
-                if stmt.strip():
-                    c.execute(stmt)
-        db.commit()
-        print("tech6 初始化完成")
-
-
-def query(c, n, a):
-    d1, d2 = a.get("d1", ""), a.get("d2", "")
-    for d in (d1, d2):
-        if d and date.fromisoformat(d).isoformat() != d:
-            raise ValueError("日期格式错误")
-    if d1 and d2 and d1 > d2:
-        raise ValueError("起始日不能晚于结束日")
-    c.execute(
-        "SET @q=%s,@topic=%s,@src=%s,@d1=%s,@d2=%s,@clock=%s",
-        (
-            a.get("q", "").strip(),
-            int(a.get("topic") or 0),
-            int(a.get("src") or 0),
-            d1,
-            d2,
-            "公开" if a.get("clock") == "公开" else "申请",
-        ),
-    )
-    statement = sql(f"Q{n}.sql")
-    c.execute(statement[statement.index("WITH ") :])
-    return c.fetchall()
-
-
-def read(c, s, args=None):
-    c.execute(s, args)
-    return c.fetchall()
 
 
 @app.before_request
@@ -320,6 +258,6 @@ if __name__ == "__main__":
     if "DB_PASSWORD" not in os.environ:
         os.environ["DB_PASSWORD"] = getpass.getpass("MySQL password: ")
     if "--init" in sys.argv:
-        install("--empty" not in sys.argv)
+        install("--demo" in sys.argv and "--empty" not in sys.argv)
     else:
         app.run(host="127.0.0.1", port=5060, debug=False)

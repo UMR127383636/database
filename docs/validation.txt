@@ -1,0 +1,79 @@
+MySQL 8.0.46
+tech6 初始化完成
+Empty init: PASS, Q1–Q6 rows [0, 0, 0, 0, 0, 0]
+Existing database protected: PASS
+tech6 初始化完成
+Sample init: PASS, Q1–Q6 rows [10, 4, 5, 5, 39, 11]
+Date range rejection: PASS
+Backend SQL parameter filtering: PASS
+Existing database protected: PASS
+MySQL 8.0.46
+01 PASS 20 张基本表与 6 个视图
+02 PASS 初始化样例数量
+03 PASS 基本表全部采用事务引擎
+04 PASS 每张基本表均有主键
+05 PASS 会话强制开启完整性检查
+06 PASS Q1 初始样例结果 10 行
+07 PASS Q2 初始样例结果 4 行
+08 PASS Q3 初始样例结果 5 行
+09 PASS Q4 初始样例结果 5 行
+10 PASS Q5 初始样例结果 39 行
+11 PASS Q6 初始样例结果 11 行
+12 PASS Q1 时间、主题、来源联合筛选
+13 PASS Q2 公开年排除未知公开日
+14 PASS Q2 多源多主题按成果去重
+15 PASS Q3 多机构署名不重复计数
+16 PASS Q4 机构合作关系
+17 PASS Q5 只返回所选主题
+18 PASS Q6 三态区别
+19 PASS 重复自然标识 DOI (1062)
+20 PASS 重复自然标识 ORCID (1062)
+21 PASS 重复自然标识 ROR (1062)
+22 PASS 重复来源名称 (1062)
+23 PASS 重复申请标识 (1062)
+24 PASS 重复公告号 (1062)
+25 PASS 重复来源内编号 (1062)
+26 PASS 必填论文发表日期 (1048)
+27 PASS 非法日期 (1292)
+28 PASS 零日期 (1292)
+29 PASS 公开早于申请 (3819)
+30 PASS 空白标题 (3819)
+31 PASS 空白唯一标识 (3819)
+32 PASS 类型不合法 (1265)
+33 PASS 核验状态不合法 (1265)
+34 PASS 多目标 (3819)
+35 PASS 目标类型不一致 (3819)
+36 PASS 待核验提前匹配 (3819)
+37 PASS 已核验未说明依据 (3819)
+38 PASS 已核验空白依据 (3819)
+39 PASS 无效来源外键 (1452)
+40 PASS 无效论文目标外键 (1452)
+41 PASS 无效专利目标外键 (1452)
+42 PASS 无效人员目标外键 (1452)
+43 PASS 无效机构目标外键 (1452)
+44 PASS 非作者的机构署名 (1452)
+45 PASS 非作者的原始署名 (1452)
+46 PASS 重复作者位次 (1062)
+47 PASS 非正作者位次 (3819)
+48 PASS 重复论文主题 (1062)
+49 PASS 无效主题引用 (1452)
+50 PASS 负数词频 (3819)
+51 PASS 孤立个人申请人 (1452)
+52 PASS 孤立机构申请人 (1452)
+53 PASS 删除被引用论文 (1451)
+54 PASS 删除被引用来源 (1451)
+55 PASS 更正 DOI 不破坏作者联系
+56 PASS 更正 ORCID 不破坏别名联系
+57 PASS 更正 ROR 不破坏别名联系
+58 PASS 更正来源名称不破坏来源追溯
+59 PASS 多个未知 DOI 合法
+60 PASS 同名人员独立保留
+61 PASS 核验后暂未匹配合法
+62 PASS 补充依据后关联合法
+63 PASS 长主题列表不被默认 1024 字节截断
+64 PASS 回滚后恢复原始数据
+通过 64 项数据库专项测试（写入全部回滚）
+Pure Python backend DB module and SQL integrity checks: PASS
+Python compilation for app.py, db.py and test modules: PASS.
+This environment could not install Flask and Jinja2, so browser/Flask-route acceptance tests were not rerun after the layout and file-structure changes. Run python -m tests.verify on the untouched optional demo database after installing requirements.txt.
+database.sql directly executed on empty database: PASS, 20 base tables, 6 views, all six queries return empty results.

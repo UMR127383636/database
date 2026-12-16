@@ -5,8 +5,9 @@ import getpass
 import os
 from pathlib import Path
 import pymysql
+from db import sql
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent.parent
 mode = "STRICT_TRANS_TABLES,NO_ZERO_DATE,NO_ZERO_IN_DATE,ONLY_FULL_GROUP_BY,NO_ENGINE_SUBSTITUTION"
 password = os.environ.get("DB_PASSWORD")
 if password is None:
@@ -43,7 +44,7 @@ with db, db.cursor() as c:
             raise AssertionError(f"{label}: 非法写入未被拒绝")
 
     def execute_query(n, filters=None):
-        s = (ROOT / "sql" / f"Q{n}.sql").read_text(encoding="utf8")
+        s = sql(f"Q{n}.sql")
         c.execute("SET SESSION group_concat_max_len=1048576")
         c.execute("SET @topic=0,@src=0,@q='',@d1='',@d2='',@clock='申请'")
         if filters:

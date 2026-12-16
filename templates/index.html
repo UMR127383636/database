@@ -1,7 +1,7 @@
 {% extends 'base.html' %}{% block body %}
 <div class="stats">{% for k,v in stats.items() %}<span>{{k}} <b>{{v}}</b></span>{% endfor %}</div>
-<nav>{% for t in titles %}<a class="{{'on' if n==loop.index}}" href="/?n={{loop.index}}">{{t}}</a>{% endfor %}</nav>
-<h1>{{titles[n-1]}} {% if n<7 %}<em>Q{{n}}</em>{% endif %}</h1><p>{{notes[n-1]}}</p>
+
+<div class="page-heading"><h1>{{titles[n-1]}} {% if n<7 %}<em>Q{{n}}</em>{% endif %}</h1><p>{{notes[n-1]}}</p></div>
 {% if n<=5 %}
 <form class="filter"><input type="hidden" name="n" value="{{n}}">
 <label>标题包含<input name="q" placeholder="输入题名片段" value="{{a.get('q','')}}"></label>
@@ -23,7 +23,7 @@
 {% set mx=[rows|map(attribute='论文数')|max,rows|map(attribute='专利数')|max]|max %}
 {% for r in rows %}<div class="year"><b>{{r.年份}}</b><div>{% for k in ['论文数','专利数'] %}<div class="bar"><div style="width:{{r[k]*90/mx}}%"></div>{{r[k]}}</div>{% endfor %}</div></div>{% endfor %}</section>
 {% endif %}
-<h4>共 {{rows|length}} 条记录</h4>
+<h4>查询结果 <span class="result-count">{{rows|length}} 条记录</span></h4>
 {% if n==7 %}
 {% for r in rows %}<section class="record"><b>#{{r.source_locator}}　{{r.object_type}} · {{r.original_name or '未命名'}}</b>　<em>{{r.match_state}}</em>
 <p>{{r.data_source_name}} / {{r.inner_record_id}}　 批次 {{r.collect_batch or '—'}}　{{r.source_url or ''}}　{{r.original_content or ''}}</p>
@@ -36,5 +36,5 @@
 {% elif rows %}
 <section><table><tr>{% for k in rows[0] %}<th>{{k}}</th>{% endfor %}</tr>
 {% for row in rows %}<tr>{% for k,v in row.items() %}<td>{% if k in ['成果名称','相关成果'] %}<a href="{{url_for('detail',kind=row.get('类别', '论文' if row.get('合作类型')=='共同发文' else '专利'),wid=row.get('编号',row.get('成果编号')))}}">{{v}}</a>{% elif k=='类别' %}<em class="{{'pat' if v=='专利'}}">{{v}}</em>{% else %}{{v if v!=none else '—'}}{% endif %}</td>{% endfor %}</tr>{% endfor %}</table></section>
-{% else %}<aside>暂无符合条件的记录。</aside>{% endif %}
+{% else %}<aside class="empty"><strong>暂无符合条件的记录</strong><p>如果数据库尚未录入数据，请先导入数据或使用数据维护；也可以更改筛选条件。</p></aside>{% endif %}
 {% endblock %}
