@@ -270,4 +270,4 @@ if __name__ == "__main__":
                     AND constraint_name='chk_source_evidence' AND enforced='YES'""") or not read(
                     c, "SHOW COLUMNS FROM v_review LIKE 'verify_method'"):
                 raise SystemExit("请先备份原库，按 README 运行 upgrade.py 升级。不要重新初始化。")
-        app.run(host="127.0.0.1", port=5060, debug=False)
+        app.run(host="127.0.0.1", port=8080, debug=False)
