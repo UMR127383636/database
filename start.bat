@@ -25,7 +25,7 @@ if not errorlevel 1 goto done
 .venv\Scripts\python.exe app.py --init
 if errorlevel 1 goto done
 :serve
-echo Open http://127.0.0.1:5060 after login
+echo Open http://127.0.0.1:8080 after login
 .venv\Scripts\python.exe app.py
 :done
 pause

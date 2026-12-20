@@ -30,39 +30,17 @@
 <p>{{r.data_source_name}} / {{r.inner_record_id}}　 批次 {{r.collect_batch or '—'}}　{{r.source_url or ''}}　{{r.original_content or ''}}</p>
 {% if r.target_id is none %}
 {% if r.verify_status=='已核验' %}<p>上次未匹配原因：{{r.verify_basis}}。有新证据后，可选择对应实体并填写新的核验依据。</p>{% endif %}
-<form class="review" method="post" action="/review" data-code="{{entities[r.object_type][3]}}">
-  <input type="hidden" name="previous" value="{{r.verify_status}}">
-  <input type="hidden" name="id" value="{{r.source_locator}}">
-  <input type="hidden" name="token" value="{{session.token}}">
-  <label>对应实体
-    <select name="target" required>
-      <option value="">请选择</option>
-      {% if r.verify_status=='待核验' %}<option value="0">证据不足，保留未匹配</option>{% endif %}
-      {% for item in choices[r.object_type] %}<option value="{{item.id}}">#{{item.id}} {{item.label}} · {{item.code or '无外部标识'}}</option>{% endfor %}
-    </select>
-  </label>
-  <label>匹配方式
-    <select name="method" required>
-      <option value="">请选择</option>
-      <option value="标识符比对">标识符比对（{{entities[r.object_type][3]}}）</option>
-      <option>多字段比对</option>
-      <option>原始资料核对</option>
-    </select>
-  </label>
-  {% for i, key in [(1,'basis'),(2,'detail')] %}
-  <label hidden><span>核验字段 {{i}}</span>
-    <select name="field{{i}}" disabled>
-      <option value="">请选择字段</option>
-      {% for field in fields[r.object_type] %}<option>{{field}}</option>{% endfor %}
-    </select>
-  </label>
-  <label hidden><span></span><input name="{{key}}" disabled maxlength="500"></label>
-  {% endfor %}
-  <p class="review-hint" aria-live="polite"></p>
-  <button>确认核验</button>
-</form>
+<form method="post" action="/review"><input type="hidden" name="previous" value="{{r.verify_status}}"><input type="hidden" name="id" value="{{r.source_locator}}"><input type="hidden" name="token" value="{{session.token}}">
+<select name="target" required><option value="">选择对应实体</option>{% if r.verify_status=='待核验' %}<option value="0">证据不足，保留未匹配</option>{% endif %}{% for item in choices[r.object_type] %}<option value="{{item.id}}">#{{item.id}} {{item.label}} · {{item.code or '无外部标识'}}</option>{% endfor %}</select>
+<label>匹配方式<select name="method" onchange="const field=this.form.elements.detail;field.required=this.selectedIndex>1;field.disabled=!field.required;field.parentElement.hidden=!field.required">
+<option value="">请选择（未匹配时留空）</option>
+<option value="标识符比对">标识符比对（{{evidence_fields[r.object_type][0]}}）</option>
+<option>多字段比对</option><option>原始资料核对</option>
+</select></label>
+<label>核验依据或未匹配原因<input name="basis" required maxlength="500" placeholder="标识符原值、比对详情或原因"></label><label hidden>第二项信息或核对结果<input name="detail" disabled maxlength="498" placeholder="第二项信息或核对结果"></label>
+<button>确认核验</button></form>
+<p>标识符比对请填写来源中的{{evidence_fields[r.object_type][0]}} 原值。多字段比对请写明至少两项信息及核对结果，可参考{{evidence_fields[r.object_type][1]}}。核对原始资料时请注明出处及结果。</p>
 {% else %}{{r.verify_method}} · {{'对应编号 #'~r.target_id if r.target_id else '未匹配'}}　{{r.verify_basis}}{% endif %}</section>{% endfor %}
-<script src="{{url_for('static',filename='review.js')}}" defer></script>
 {% elif rows %}
 <section><table><tr>{% for k in rows[0] %}<th>{{k}}</th>{% endfor %}</tr>
 {% for row in rows %}<tr>{% for k,v in row.items() %}<td>{% if k in ['成果名称','相关成果'] %}<a href="{{url_for('detail',kind=row.get('类别', '论文' if row.get('合作类型')=='共同发文' else '专利'),wid=row.get('编号',row.get('成果编号')))}}">{{v}}</a>{% elif k=='类别' %}<em class="{{'pat' if v=='专利'}}">{{v}}</em>{% else %}{{v if v!=none else '—'}}{% endif %}</td>{% endfor %}</tr>{% endfor %}</table></section>

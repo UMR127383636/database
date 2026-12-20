@@ -300,19 +300,9 @@ for method, basis, detail, msg in [
     ok(msg in resp.text, "拒绝不充分匹配 " + (method or "无方式"))
 with connect() as db, db.cursor() as c:
     ok(read(c, "SELECT match_state FROM v_review WHERE source_locator=34")[0]["match_state"]=="待核验", "无效匹配不改变核验状态")
-    def accepts(kind, target, method, basis, detail, name, first="", second=""):
-        form = dict(method=method, basis=basis, detail=detail, field1=first, field2=second)
-        try:
-            return verify_evidence(c, kind, target, name, form) == (
-                method, basis if not detail else
-                f"{first or '资料出处'}：{basis}；{second}：{detail}"
-            )
-        except ValueError:
-            return False
-
-    ok(accepts("机构",1,"标识符比对","DEMO-I01","","北辰大"), "机构标识符一致")
-    ok(accepts("机构",1,"多字段比对","北京","DEMO-A01","北辰大","所在地区","机构申请的专利申请号"), "多字段比对")
-    ok(accepts("机构",1,"原始资料核对","学校更名公告第 2 页","北京","北辰大","","所在地区"), "核对原始资料")
-    ok(accepts("机构",0,None,"仅名称相同","","北辰大"), "证据不足可登记未匹配")
-    ok(not accepts("人员",2,"标识符比对","DEMO-R01","","陈晨"), "缺少 ORCID 时禁止按标识匹配")
+    ok(check_evidence(c,"机构",1,"标识符比对","DEMO-I01","","北辰大") is None, "机构标识符一致")
+    ok(check_evidence(c,"机构",1,"多字段比对","地址一致","更名记录一致","北辰大") is None, "多字段比对")
+    ok(check_evidence(c,"机构",1,"原始资料核对","学校更名公告","校址及历史名称一致","北辰大") is None, "核对原始资料")
+    ok(check_evidence(c,"机构",0,None,"仅名称相同","","北辰大") is None, "证据不足可登记未匹配")
+    ok(check_evidence(c,"人员",2,"标识符比对","DEMO-R01","","陈晨") is not None, "缺少 ORCID 时禁止按标识匹配")
 print("通过", count, "项")
