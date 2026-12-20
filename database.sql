@@ -122,6 +122,21 @@ CREATE TABLE source_record (
   `institution_id` INT NULL COMMENT '对应机构',
   `verify_basis` VARCHAR(500) NULL COMMENT '核查依据或未匹配原因',
   CHECK (CHAR_LENGTH(TRIM(verify_basis)) > 0),
+  `verify_method` VARCHAR(20) NULL COMMENT '匹配核验方式',
+  CONSTRAINT chk_source_evidence CHECK (
+    (COALESCE(paper_id,patent_id,researcher_id,institution_id) IS NULL AND verify_method IS NULL)
+    OR (
+      COALESCE(paper_id,patent_id,researcher_id,institution_id) IS NOT NULL
+      AND verify_status='已核验'
+      AND verify_method IS NOT NULL
+      AND verify_method IN ('标识符比对','多字段比对','原始资料核对')
+      AND verify_basis IS NOT NULL
+      AND CHAR_LENGTH(TRIM(verify_basis)) > 0
+      AND TRIM(verify_basis) NOT IN ('仅名称相同','仅凭名称相同','名称相同','仅同名','同名','同名合并','同名匹配','姓名相同','仅姓名相同','仅凭同名')
+      AND (original_name IS NULL OR TRIM(verify_basis) <> TRIM(original_name)
+           OR verify_method='标识符比对')
+    )
+  ),
   PRIMARY KEY (source_locator),
   UNIQUE (source_id,inner_record_id),
   CHECK ((paper_id IS NOT NULL) + (patent_id IS NOT NULL) + (researcher_id IS NOT NULL) + (institution_id IS NOT NULL) <= 1),
@@ -258,7 +273,8 @@ SELECT '论文' kind,paper_id wid,topic_id FROM paper_topic
 UNION ALL SELECT '专利',patent_id,topic_id FROM patent_topic;
 CREATE OR REPLACE VIEW v_source AS
 SELECT object_type kind,COALESCE(paper_id,patent_id) wid,source_id,source_locator FROM source_record
-WHERE paper_id IS NOT NULL OR patent_id IS NOT NULL;
+WHERE verify_status='已核验' AND verify_method IS NOT NULL
+  AND (paper_id IS NOT NULL OR patent_id IS NOT NULL);
 CREATE OR REPLACE VIEW v_org AS
 SELECT DISTINCT '论文' kind,paper_id wid,institution_id FROM paper_affiliation
 UNION ALL SELECT '专利',patent_id,institution_id FROM patent_applicant_org;
@@ -274,6 +290,7 @@ CASE WHEN verify_status='待核验' THEN '待核验'
 WHEN COALESCE(paper_id,patent_id,researcher_id,institution_id) IS NULL THEN '已核验未匹配'
 ELSE '已匹配' END match_state FROM source_record s JOIN data_source d USING(source_id);
 
+-- Q1 至 Q5 只纳入至少有一条已核验来源的成果。无来源成果保留在 Q6。
 -- @section Q1.sql
 USE tech6;
 SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -284,7 +301,8 @@ WITH selected AS (
  FROM v_work w
  WHERE (@q='' OR LOCATE(@q,w.title)>0)
  AND (@topic=0 OR EXISTS (SELECT 1 FROM v_topic t WHERE t.kind=w.kind AND t.wid=w.wid AND t.topic_id=@topic))
- AND (@src=0 OR EXISTS (SELECT 1 FROM v_source s WHERE s.kind=w.kind AND s.wid=w.wid AND s.source_id=@src))
+ AND EXISTS (SELECT 1 FROM v_source s WHERE s.kind=w.kind AND s.wid=w.wid
+             AND (@src=0 OR s.source_id=@src))
 ), works AS (
  SELECT * FROM selected WHERE (@d1='' OR event_day>=NULLIF(@d1,''))
  AND (@d2='' OR event_day<=NULLIF(@d2,''))
@@ -305,7 +323,8 @@ WITH selected AS (
  FROM v_work w
  WHERE (@q='' OR LOCATE(@q,w.title)>0)
  AND (@topic=0 OR EXISTS (SELECT 1 FROM v_topic t WHERE t.kind=w.kind AND t.wid=w.wid AND t.topic_id=@topic))
- AND (@src=0 OR EXISTS (SELECT 1 FROM v_source s WHERE s.kind=w.kind AND s.wid=w.wid AND s.source_id=@src))
+ AND EXISTS (SELECT 1 FROM v_source s WHERE s.kind=w.kind AND s.wid=w.wid
+             AND (@src=0 OR s.source_id=@src))
 ), works AS (
  SELECT * FROM selected WHERE (@d1='' OR event_day>=NULLIF(@d1,''))
  AND (@d2='' OR event_day<=NULLIF(@d2,''))
@@ -324,7 +343,8 @@ WITH selected AS (
  FROM v_work w
  WHERE (@q='' OR LOCATE(@q,w.title)>0)
  AND (@topic=0 OR EXISTS (SELECT 1 FROM v_topic t WHERE t.kind=w.kind AND t.wid=w.wid AND t.topic_id=@topic))
- AND (@src=0 OR EXISTS (SELECT 1 FROM v_source s WHERE s.kind=w.kind AND s.wid=w.wid AND s.source_id=@src))
+ AND EXISTS (SELECT 1 FROM v_source s WHERE s.kind=w.kind AND s.wid=w.wid
+             AND (@src=0 OR s.source_id=@src))
 ), works AS (
  SELECT * FROM selected WHERE (@d1='' OR event_day>=NULLIF(@d1,''))
  AND (@d2='' OR event_day<=NULLIF(@d2,''))
@@ -347,7 +367,8 @@ WITH selected AS (
  FROM v_work w
  WHERE (@q='' OR LOCATE(@q,w.title)>0)
  AND (@topic=0 OR EXISTS (SELECT 1 FROM v_topic t WHERE t.kind=w.kind AND t.wid=w.wid AND t.topic_id=@topic))
- AND (@src=0 OR EXISTS (SELECT 1 FROM v_source s WHERE s.kind=w.kind AND s.wid=w.wid AND s.source_id=@src))
+ AND EXISTS (SELECT 1 FROM v_source s WHERE s.kind=w.kind AND s.wid=w.wid
+             AND (@src=0 OR s.source_id=@src))
 ), works AS (
  SELECT * FROM selected WHERE (@d1='' OR event_day>=NULLIF(@d1,''))
  AND (@d2='' OR event_day<=NULLIF(@d2,''))
@@ -370,7 +391,8 @@ WITH selected AS (
  FROM v_work w
  WHERE (@q='' OR LOCATE(@q,w.title)>0)
  AND (@topic=0 OR EXISTS (SELECT 1 FROM v_topic t WHERE t.kind=w.kind AND t.wid=w.wid AND t.topic_id=@topic))
- AND (@src=0 OR EXISTS (SELECT 1 FROM v_source s WHERE s.kind=w.kind AND s.wid=w.wid AND s.source_id=@src))
+ AND EXISTS (SELECT 1 FROM v_source s WHERE s.kind=w.kind AND s.wid=w.wid
+             AND (@src=0 OR s.source_id=@src))
 ), works AS (
  SELECT * FROM selected WHERE (@d1='' OR event_day>=NULLIF(@d1,''))
  AND (@d2='' OR event_day<=NULLIF(@d2,''))
@@ -397,6 +419,14 @@ WITH nameset AS (
 )
 SELECT '疑似重复论文' 问题,a.paper_id 编号,a.paper_title 对象,b.paper_id 对照编号,'同题名，需核对作者、时间及 DOI' 说明
 FROM paper a JOIN paper b ON REPLACE(TRIM(a.paper_title),' ','')=REPLACE(TRIM(b.paper_title),' ','') AND a.paper_id<b.paper_id
+-- 同一规范成果被多个不同来源收录，仅作追溯提示。多条同源记录不重复计数。
+UNION ALL
+SELECT CONCAT('跨源收录（',w.kind,'）'),w.wid,w.title,NULL,
+       CONCAT(COUNT(DISTINCT s.source_id),' 个来源：',
+              GROUP_CONCAT(DISTINCT d.data_source_name ORDER BY d.data_source_name SEPARATOR '、'))
+FROM v_work w JOIN v_source s USING(kind,wid) JOIN data_source d USING(source_id)
+GROUP BY w.kind,w.wid,w.title
+HAVING COUNT(DISTINCT s.source_id)>1
 UNION ALL SELECT '疑似重复机构',a.institution_id,GROUP_CONCAT(DISTINCT a.nm ORDER BY a.nm SEPARATOR '、'),b.institution_id,'机构名或别名重合'
 FROM nameset a JOIN nameset b ON a.nm=b.nm AND a.institution_id<b.institution_id
 GROUP BY a.institution_id,b.institution_id

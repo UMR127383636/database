@@ -37,17 +37,17 @@ INSERT INTO paper_topic (paper_id, topic_id) VALUES(1,1),(2,2),(3,1),(3,3),(5,1)
 INSERT INTO patent_topic (patent_id, topic_id) VALUES(1,1),(2,1),(2,2),(3,1),(3,3),(4,2);
 INSERT INTO paper_keyword (paper_id, keyword_id, word_freq) VALUES(1,1,4),(2,2,5),(3,3,2),(3,1,NULL),(5,1,2);
 INSERT INTO patent_keyword (patent_id, keyword_id, word_freq) VALUES(1,1,2),(2,2,3),(4,2,NULL);
-INSERT INTO source_record(source_id,inner_record_id,object_type,original_name,paper_id,verify_status,verify_basis,collect_batch)
-SELECT 1,CONCAT('P',paper_id),'论文',paper_title,paper_id,'已核验','题名、作者和日期逐项比对','A' FROM paper WHERE paper_id<>4 ORDER BY paper_id;
-INSERT INTO source_record(source_id,inner_record_id,object_type,original_name,patent_id,verify_status,verify_basis,collect_batch)
-SELECT IF(patent_id=3,2,3),patent_apply_id,'专利',patent_title,patent_id,'已核验','申请标识一致','B' FROM patent ORDER BY patent_id;
-INSERT INTO source_record (source_locator, source_id, inner_record_id, source_url, object_type, original_name, original_content, collect_batch, verify_status, paper_id, patent_id, researcher_id, institution_id, verify_basis) VALUES
-(30,2,'P1','https://example.org/p1','论文','低资源场景下的检索增强生成','作者 Yao Lin','C','已核验',1,NULL,NULL,NULL,'DOI 一致'),
-(31,2,'P4',NULL,'论文','低资源场景下的检索增强生成',NULL,'C','已核验',4,NULL,NULL,NULL,'汇交作者已确认独立条目，跨库重复性待复查'),
-(32,1,'R1',NULL,'人员','Yao Lin',NULL,'A','已核验',NULL,NULL,1,NULL,'ORCID 一致'),
-(33,1,'I1',NULL,'机构','北辰学院',NULL,'A','已核验',NULL,NULL,NULL,1,'ROR 与更名档案一致'),
-(34,2,'I2',NULL,'机构','北辰大','缺少地址','C','待核验',NULL,NULL,NULL,NULL,NULL),
-(35,2,'R2',NULL,'人员','陈晨',NULL,'C','已核验',NULL,NULL,NULL,NULL,'同名且缺少单位，暂无法确定'),
-(36,2,'X6',NULL,'论文','多模态生成的安全评测',NULL,'C','待核验',NULL,NULL,NULL,NULL,NULL),
-(37,2,'A2',NULL,'专利','跨模态检索增强装置',NULL,'C','已核验',NULL,2,NULL,NULL,'申请号一致');
+INSERT INTO source_record(source_id,inner_record_id,object_type,original_name,paper_id,verify_status,verify_basis,verify_method,collect_batch)
+SELECT 1,CONCAT('P',paper_id),'论文',paper_title,paper_id,'已核验','题名、作者和日期逐项比对','多字段比对','A' FROM paper WHERE paper_id<>4 ORDER BY paper_id;
+INSERT INTO source_record(source_id,inner_record_id,object_type,original_name,patent_id,verify_status,verify_basis,verify_method,collect_batch)
+SELECT IF(patent_id=3,2,3),patent_apply_id,'专利',patent_title,patent_id,'已核验','申请标识一致','标识符比对','B' FROM patent ORDER BY patent_id;
+INSERT INTO source_record (source_locator, source_id, inner_record_id, source_url, object_type, original_name, original_content, collect_batch, verify_status, paper_id, patent_id, researcher_id, institution_id, verify_basis, verify_method) VALUES
+(30,2,'P1','https://example.org/p1','论文','低资源场景下的检索增强生成','作者 Yao Lin','C','已核验',1,NULL,NULL,NULL,'DOI 一致','标识符比对'),
+(31,2,'P4',NULL,'论文','低资源场景下的检索增强生成',NULL,'C','已核验',4,NULL,NULL,NULL,'汇交作者已确认独立条目，跨库重复性待复查','原始资料核对'),
+(32,1,'R1',NULL,'人员','Yao Lin',NULL,'A','已核验',NULL,NULL,1,NULL,'ORCID 一致','标识符比对'),
+(33,1,'I1',NULL,'机构','北辰学院',NULL,'A','已核验',NULL,NULL,NULL,1,'ROR 与更名档案一致','标识符比对'),
+(34,2,'I2',NULL,'机构','北辰大','缺少地址','C','待核验',NULL,NULL,NULL,NULL,NULL,NULL),
+(35,2,'R2',NULL,'人员','陈晨',NULL,'C','已核验',NULL,NULL,NULL,NULL,'同名且缺少单位，暂无法确定',NULL),
+(36,2,'X6',NULL,'论文','多模态生成的安全评测',NULL,'C','待核验',NULL,NULL,NULL,NULL,NULL,NULL),
+(37,2,'A2',NULL,'专利','跨模态检索增强装置',NULL,'C','已核验',NULL,2,NULL,NULL,'申请号一致','标识符比对');
 COMMIT;

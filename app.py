@@ -1,6 +1,6 @@
 """第六组 · 生成式人工智能成果库。仅在本机运行。"""
 
-import os, json, secrets, getpass, sys
+import os, json, secrets, getpass, sys, re, unicodedata
 from pathlib import Path
 from flask import (
     Flask,
@@ -40,8 +40,8 @@ notes = [
     "每人在同一篇论文中只计一次。机构取自该论文的实际署名。",
     "按成果列出无序机构对。同一机构的多名作者不会重复计数。",
     "按主题列出成果、参与角色及该成果的全部出处。来源列指成果来源，不能据此推断某条来源记载了全部角色。",
-    "全库扫描。疑似重复需人工复核，缺失提示包含允许缺失的字段。",
-    "核验前请检查原文和标识。同名不足以认定为同一实体。",
+    "疑似重复需要人工复核。跨源收录表示多个来源已关联同一成果，属于正常收录。缺失提示包含可选字段。",
+    "请先比对原始资料。同名不足以确认身份。证据不足时，可保留待核验或登记未匹配原因。",
     "选择表查看记录或追加数据。请先录入实体，再按编号建立联系。",
 ]
 entities = {
@@ -50,6 +50,40 @@ entities = {
     "机构": ("institution", "inst_name", "ror"),
     "人员": ("researcher", "standard_name", "orcid"),
 }
+
+
+evidence_fields = {
+    "论文": ("DOI", "作者、日期、载体"),
+    "专利": ("申请标识", "申请人、申请日、发明人"),
+    "人员": ("ORCID", "工作单位、成果、履历"),
+    "机构": ("ROR", "地址、主管单位、更名记录"),
+}
+
+
+def check_evidence(c, kind, target, method, basis, detail, original_name):
+    if not target:
+        return None if not method else "保留未匹配时请只填写原因，不选择匹配方式。"
+    if method not in ("标识符比对", "多字段比对", "原始资料核对"):
+        return "请选择匹配方式。"
+    table, name, code = entities[kind]
+    c.execute(f"SELECT {name} AS label, {code} AS code FROM {table} WHERE {table}_id=%s FOR SHARE", (target,))
+    row = c.fetchone()
+    if not row:
+        return "所选实体不存在。"
+    if method == "标识符比对":
+        if not row["code"] or basis.casefold() != row["code"].strip().casefold():
+            return f"请填写与目标实体一致的{evidence_fields[kind][0]}，缺少标识时请选择其他方式。"
+    else:
+        def normalize(value):
+            return re.sub(r"[\W_]+", "", unicodedata.normalize("NFKC", value or "")).casefold()
+
+        fields = [normalize(basis), normalize(detail)]
+        names = {normalize(original_name), normalize(row["label"])}
+        if (len(set(fields)) < 2 or any(len(v) < 2 or v in names or
+                re.fullmatch(r"(仅|只)?(凭|因|有)?(同名|重名|名称|姓名|名字|题名|标题|机构名)(相同|一样|一致|匹配|合并)?", v)
+                for v in fields)):
+            return "仅凭名称不能匹配。请分别填写两项比对信息，或原始资料出处和核对结果。"
+    return None
 
 
 @app.before_request
@@ -73,7 +107,7 @@ def home():
         sources = read(c, "SELECT * FROM data_source ORDER BY source_id")
         stats = read(
             c,
-            "SELECT (SELECT COUNT(*) FROM paper) 论文,(SELECT COUNT(*) FROM patent) 专利,(SELECT COUNT(*) FROM researcher) 人员,(SELECT COUNT(*) FROM institution) 机构,(SELECT COUNT(*) FROM source_record WHERE verify_status='待核验') 待核验",
+            "SELECT (SELECT COUNT(DISTINCT wid) FROM v_source WHERE kind='论文') 已溯源论文,(SELECT COUNT(DISTINCT wid) FROM v_source WHERE kind='专利') 已溯源专利,(SELECT COUNT(*) FROM researcher) 人员,(SELECT COUNT(*) FROM institution) 机构,(SELECT COUNT(*) FROM source_record WHERE verify_status='待核验') 待核验",
         )[0]
         choices = {}
         if n <= 6:
@@ -106,6 +140,7 @@ def home():
             titles=titles,
             notes=notes,
             meta=META,
+            evidence_fields=evidence_fields,
         )
 
 
@@ -126,7 +161,7 @@ def review():
             abort(400)
         r = read(
             c,
-            """SELECT object_type,verify_status FROM source_record
+            """SELECT object_type,verify_status,original_name FROM source_record
    WHERE source_locator=%s AND paper_id IS NULL AND patent_id IS NULL
    AND researcher_id IS NULL AND institution_id IS NULL FOR UPDATE""",
             (rid,),
@@ -135,10 +170,21 @@ def review():
             abort(409)
         if r[0]["verify_status"] == "已核验" and not target:
             abort(409)
-        col = entities[r[0]["object_type"]][0] + "_id"
+        kind = r[0]["object_type"]
+        method = f.get("method", "").strip() or None
+        detail = f.get("detail", "").strip()
+        error = check_evidence(c, kind, target, method, basis, detail, r[0]["original_name"])
+        if method in ("多字段比对", "原始资料核对"):
+            basis = f"{basis}；{detail}"
+            if len(basis) > 500:
+                error = "两项核验依据合计不能超过 499 个字符。"
+        if error:
+            flash(error)
+            return redirect("/?n=7")
+        col = entities[kind][0] + "_id"
         c.execute(
-            f"UPDATE source_record SET verify_status='已核验',verify_basis=%s,{col}=%s WHERE source_locator=%s",
-            (basis, target or None, rid),
+            f"UPDATE source_record SET verify_status='已核验',verify_basis=%s,verify_method=%s,{col}=%s WHERE source_locator=%s",
+            (basis, method, target or None, rid),
         )
         db.commit()
     flash("核验结果已保存")
@@ -163,6 +209,7 @@ def add():
             institution_id=None,
             researcher_id=None,
             verify_basis=None,
+            verify_method=None,
         )
     for k, typ, req, _ in META[tab][1]:
         value = data.get(k)
@@ -214,7 +261,7 @@ def detail(kind, wid):
             ),
             "来源追溯": read(
                 c,
-                f"SELECT source_locator 定位符,data_source_name 来源,inner_record_id 源内编号,original_name 原名,original_content 原文,collect_batch 批次,source_url 网址,verify_basis 依据 FROM v_review WHERE {t}_id=%s",
+                f"SELECT source_locator 定位符,data_source_name 来源,inner_record_id 源内编号,original_name 原名,original_content 原文,collect_batch 批次,source_url 网址,verify_method 核验方式,verify_basis 依据 FROM v_review WHERE {t}_id=%s",
                 (wid,),
             ),
         }
@@ -260,4 +307,10 @@ if __name__ == "__main__":
     if "--init" in sys.argv:
         install("--demo" in sys.argv and "--empty" not in sys.argv)
     else:
+        with connect() as db, db.cursor() as c:
+            if not read(c, """SELECT 1 FROM information_schema.table_constraints
+                    WHERE table_schema=DATABASE() AND table_name='source_record'
+                    AND constraint_name='chk_source_evidence' AND enforced='YES'""") or not read(
+                    c, "SHOW COLUMNS FROM v_review LIKE 'verify_method'"):
+                raise SystemExit("请先备份原库，按 README 运行 upgrade.py 升级。不要重新初始化。")
         app.run(host="127.0.0.1", port=5060, debug=False)

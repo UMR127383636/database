@@ -3,6 +3,7 @@
 
 <div class="page-heading"><h1>{{titles[n-1]}} {% if n<7 %}<em>Q{{n}}</em>{% endif %}</h1><p>{{notes[n-1]}}</p></div>
 {% if n<=5 %}
+<p>Q1–Q5 只展示已核验并关联来源的成果。<a href="/?n=6">查看缺少来源的成果</a></p>
 <form class="filter"><input type="hidden" name="n" value="{{n}}">
 <label>标题包含<input name="q" placeholder="输入题名片段" value="{{a.get('q','')}}"></label>
 <label>技术主题<select name="topic"><option value="0">全部主题</option>{% for t in topics %}<option value="{{t.topic_id}}" {{'selected' if a.get('topic')==t.topic_id|string}}>{{t.topic_name}}</option>{% endfor %}</select></label>
@@ -15,7 +16,7 @@
 <form><input type="hidden" name="n" value="8"><select name="tab">{% for k,m in meta.items() %}<option value="{{k}}" {{'selected' if k==tab}}>{{m[0]}} · {{k}}</option>{% endfor %}</select><button>查看表</button></form>
 <details><summary>新增{{meta[tab][0]}}</summary>
 <form method="post" action="/add"><input type="hidden" name="token" value="{{session.token}}"><input type="hidden" name="tab" value="{{tab}}">
-{% for k,typ,req,desc in meta[tab][1] if k!=meta[tab][2] and not (tab=='source_record' and k in ['verify_status','verify_basis','researcher_id','paper_id','patent_id','institution_id']) %}
+{% for k,typ,req,desc in meta[tab][1] if k!=meta[tab][2] and not (tab=='source_record' and k in ['verify_status','verify_basis','verify_method','researcher_id','paper_id','patent_id','institution_id']) %}
 <label>{{desc}}{{' *' if req=='必填'}}{% if k=='object_type' %}<select name="{{k}}">{% for type in ['论文','专利','人员','机构'] %}<option>{{type}}</option>{% endfor %}</select>{% else %}<input name="{{k}}" {% if typ=='INT' %}min="1" step="1"{% endif %} type="{{'date' if typ=='DATE' else 'number' if typ=='INT' else 'text'}}" {{'required' if req=='必填'}}>{% endif %}</label>{% endfor %}<button>保存新增</button></form></details><p>最多显示 200 行。新源记录统一进入待核验列表。</p>
 {% endif %}
 {% if n==2 and rows %}
@@ -31,8 +32,15 @@
 {% if r.verify_status=='已核验' %}<p>上次未匹配原因：{{r.verify_basis}}。有新证据后，可选择对应实体并填写新的核验依据。</p>{% endif %}
 <form method="post" action="/review"><input type="hidden" name="previous" value="{{r.verify_status}}"><input type="hidden" name="id" value="{{r.source_locator}}"><input type="hidden" name="token" value="{{session.token}}">
 <select name="target" required><option value="">选择对应实体</option>{% if r.verify_status=='待核验' %}<option value="0">证据不足，保留未匹配</option>{% endif %}{% for item in choices[r.object_type] %}<option value="{{item.id}}">#{{item.id}} {{item.label}} · {{item.code or '无外部标识'}}</option>{% endfor %}</select>
-<input name="basis" required maxlength="500" placeholder="填写依据或未匹配原因"><button>确认核验</button></form>
-{% else %}{{'对应编号 #'~r.target_id if r.target_id else '未匹配'}}　{{r.verify_basis}}{% endif %}</section>{% endfor %}
+<label>匹配方式<select name="method" onchange="const field=this.form.elements.detail;field.required=this.selectedIndex>1;field.disabled=!field.required;field.parentElement.hidden=!field.required">
+<option value="">请选择（未匹配时留空）</option>
+<option value="标识符比对">标识符比对（{{evidence_fields[r.object_type][0]}}）</option>
+<option>多字段比对</option><option>原始资料核对</option>
+</select></label>
+<label>核验依据或未匹配原因<input name="basis" required maxlength="500" placeholder="标识符原值、比对详情或原因"></label><label hidden>第二项信息或核对结果<input name="detail" disabled maxlength="498" placeholder="第二项信息或核对结果"></label>
+<button>确认核验</button></form>
+<p>标识符比对请填写来源中的{{evidence_fields[r.object_type][0]}} 原值。多字段比对请写明至少两项信息及核对结果，可参考{{evidence_fields[r.object_type][1]}}。核对原始资料时请注明出处及结果。</p>
+{% else %}{{r.verify_method}} · {{'对应编号 #'~r.target_id if r.target_id else '未匹配'}}　{{r.verify_basis}}{% endif %}</section>{% endfor %}
 {% elif rows %}
 <section><table><tr>{% for k in rows[0] %}<th>{{k}}</th>{% endfor %}</tr>
 {% for row in rows %}<tr>{% for k,v in row.items() %}<td>{% if k in ['成果名称','相关成果'] %}<a href="{{url_for('detail',kind=row.get('类别', '论文' if row.get('合作类型')=='共同发文' else '专利'),wid=row.get('编号',row.get('成果编号')))}}">{{v}}</a>{% elif k=='类别' %}<em class="{{'pat' if v=='专利'}}">{{v}}</em>{% else %}{{v if v!=none else '—'}}{% endif %}</td>{% endfor %}</tr>{% endfor %}</table></section>

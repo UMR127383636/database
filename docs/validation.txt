@@ -1,13 +1,4 @@
 MySQL 8.0.46
-tech6 初始化完成
-Empty init: PASS, Q1–Q6 rows [0, 0, 0, 0, 0, 0]
-Existing database protected: PASS
-tech6 初始化完成
-Sample init: PASS, Q1–Q6 rows [10, 4, 5, 5, 39, 11]
-Date range rejection: PASS
-Backend SQL parameter filtering: PASS
-Existing database protected: PASS
-MySQL 8.0.46
 01 PASS 20 张基本表与 6 个视图
 02 PASS 初始化样例数量
 03 PASS 基本表全部采用事务引擎
@@ -18,7 +9,7 @@ MySQL 8.0.46
 08 PASS Q3 初始样例结果 5 行
 09 PASS Q4 初始样例结果 5 行
 10 PASS Q5 初始样例结果 39 行
-11 PASS Q6 初始样例结果 11 行
+11 PASS Q6 初始样例结果 13 行
 12 PASS Q1 时间、主题、来源联合筛选
 13 PASS Q2 公开年排除未知公开日
 14 PASS Q2 多源多主题按成果去重
@@ -26,54 +17,185 @@ MySQL 8.0.46
 16 PASS Q4 机构合作关系
 17 PASS Q5 只返回所选主题
 18 PASS Q6 三态区别
-19 PASS 重复自然标识 DOI (1062)
-20 PASS 重复自然标识 ORCID (1062)
-21 PASS 重复自然标识 ROR (1062)
-22 PASS 重复来源名称 (1062)
-23 PASS 重复申请标识 (1062)
-24 PASS 重复公告号 (1062)
-25 PASS 重复来源内编号 (1062)
-26 PASS 必填论文发表日期 (1048)
-27 PASS 非法日期 (1292)
-28 PASS 零日期 (1292)
-29 PASS 公开早于申请 (3819)
-30 PASS 空白标题 (3819)
-31 PASS 空白唯一标识 (3819)
-32 PASS 类型不合法 (1265)
-33 PASS 核验状态不合法 (1265)
-34 PASS 多目标 (3819)
-35 PASS 目标类型不一致 (3819)
-36 PASS 待核验提前匹配 (3819)
-37 PASS 已核验未说明依据 (3819)
-38 PASS 已核验空白依据 (3819)
-39 PASS 无效来源外键 (1452)
-40 PASS 无效论文目标外键 (1452)
-41 PASS 无效专利目标外键 (1452)
-42 PASS 无效人员目标外键 (1452)
-43 PASS 无效机构目标外键 (1452)
-44 PASS 非作者的机构署名 (1452)
-45 PASS 非作者的原始署名 (1452)
-46 PASS 重复作者位次 (1062)
-47 PASS 非正作者位次 (3819)
-48 PASS 重复论文主题 (1062)
-49 PASS 无效主题引用 (1452)
-50 PASS 负数词频 (3819)
-51 PASS 孤立个人申请人 (1452)
-52 PASS 孤立机构申请人 (1452)
-53 PASS 删除被引用论文 (1451)
-54 PASS 删除被引用来源 (1451)
-55 PASS 更正 DOI 不破坏作者联系
-56 PASS 更正 ORCID 不破坏别名联系
-57 PASS 更正 ROR 不破坏别名联系
-58 PASS 更正来源名称不破坏来源追溯
-59 PASS 多个未知 DOI 合法
-60 PASS 同名人员独立保留
-61 PASS 核验后暂未匹配合法
-62 PASS 补充依据后关联合法
-63 PASS 长主题列表不被默认 1024 字节截断
-64 PASS 回滚后恢复原始数据
-通过 64 项数据库专项测试（写入全部回滚）
-Pure Python backend DB module and SQL integrity checks: PASS
-Python compilation for app.py, db.py and test modules: PASS.
-This environment could not install Flask and Jinja2, so browser/Flask-route acceptance tests were not rerun after the layout and file-structure changes. Run python -m tests.verify on the untouched optional demo database after installing requirements.txt.
-database.sql directly executed on empty database: PASS, 20 base tables, 6 views, all six queries return empty results.
+19 PASS 跨源收录按类型和规范编号汇总
+20 PASS 同源多条记录仅计一个来源
+21 PASS Q1 排除无来源的论文和专利
+22 PASS Q2 排除无来源成果
+23 PASS Q3 不计未溯源论文
+24 PASS Q4 不计未溯源合作
+25 PASS Q5 不显示无来源成果
+26 PASS Q6 仍列出无来源成果
+27 PASS 缺少核验方式 (3819)
+28 PASS 同名不能作为匹配方式 (3819)
+29 PASS 仅同名说明 (3819)
+30 PASS 空匹配方式 (3819)
+31 PASS 待核验不可填匹配方式 (3819)
+32 PASS 重复自然标识 DOI (1062)
+33 PASS 重复自然标识 ORCID (1062)
+34 PASS 重复自然标识 ROR (1062)
+35 PASS 重复来源名称 (1062)
+36 PASS 重复申请标识 (1062)
+37 PASS 重复公告号 (1062)
+38 PASS 重复来源内编号 (1062)
+39 PASS 必填论文发表日期 (1048)
+40 PASS 非法日期 (1292)
+41 PASS 零日期 (1292)
+42 PASS 公开早于申请 (3819)
+43 PASS 空白标题 (3819)
+44 PASS 空白唯一标识 (3819)
+45 PASS 类型不合法 (1265)
+46 PASS 核验状态不合法 (1265)
+47 PASS 多目标 (3819)
+48 PASS 目标类型不一致 (3819)
+49 PASS 待核验提前匹配 (3819)
+50 PASS 已核验未说明依据 (3819)
+51 PASS 已核验空白依据 (3819)
+52 PASS 无效来源外键 (1452)
+53 PASS 无效论文目标外键 (1452)
+54 PASS 无效专利目标外键 (1452)
+55 PASS 无效人员目标外键 (1452)
+56 PASS 无效机构目标外键 (1452)
+57 PASS 非作者的机构署名 (1452)
+58 PASS 非作者的原始署名 (1452)
+59 PASS 重复作者位次 (1062)
+60 PASS 非正作者位次 (3819)
+61 PASS 重复论文主题 (1062)
+62 PASS 无效主题引用 (1452)
+63 PASS 负数词频 (3819)
+64 PASS 孤立个人申请人 (1452)
+65 PASS 孤立机构申请人 (1452)
+66 PASS 删除被引用论文 (1451)
+67 PASS 删除被引用来源 (1451)
+68 PASS 更正 DOI 不破坏作者联系
+69 PASS 更正 ORCID 不破坏别名联系
+70 PASS 更正 ROR 不破坏别名联系
+71 PASS 更正来源名称不破坏来源追溯
+72 PASS 多个未知 DOI 合法
+73 PASS 同名人员独立保留
+74 PASS 核验后暂未匹配合法
+75 PASS 补充依据后关联合法
+76 PASS 长主题列表不被默认 1024 字节截断
+77 PASS 回滚后恢复原始数据
+通过 77 项数据库专项测试（写入全部回滚）
+8.0.46
+01 PASS  20 张基本表
+02 PASS  Q1 同一成果多来源仅一行
+03 PASS  Q1 标题、主题、来源和时间组合
+04 PASS  检索按字面匹配
+05 PASS  Q2 申请年统计
+06 PASS  Q2 公开年统计排除未公开
+07 PASS  多主题只计一次
+08 PASS  Q3 一人多机构、跨论文变更机构
+09 PASS  同名作者未自动合并
+10 PASS  Q4 论文与专利合作配对去重
+11 PASS  Q5 角色分离
+12 PASS  Q5 三个来源
+13 PASS  Q6 质量问题类别
+14 PASS  多值原始署名
+15 PASS  允许多个未知 DOI
+16 PASS  不同来源可复用内部编号
+17 PASS  Q6 全名与简称同时命中只报告一次
+18 PASS  Q5 多主题记录只返回所选主题
+19 PASS  Q5 同号论文与专利分别关联
+20 PASS  Q5 防止同编号跨成果类型错误关联
+21 PASS  Q5 筛选来源后保留成果的全部出处
+22 PASS  Q1 日期包含首尾边界，不按题名自动合并
+23 PASS  Q1 公开口径排除无公开日的申请
+24 PASS  Q4 排除同机构自配对
+25 PASS  Q4 按成果保留合作且无重复
+26 PASS  Q4 同一机构对保留两种合作
+27 PASS  三个来源均标明统计范围
+28 PASS  两条待核验与一条核验未匹配
+29 PASS  来源网址可追溯
+30 PASS  data_source 与字典的字段、可空性、注释和主键一致
+31 PASS  paper 与字典的字段、可空性、注释和主键一致
+32 PASS  patent 与字典的字段、可空性、注释和主键一致
+33 PASS  researcher 与字典的字段、可空性、注释和主键一致
+34 PASS  institution 与字典的字段、可空性、注释和主键一致
+35 PASS  topic 与字典的字段、可空性、注释和主键一致
+36 PASS  keyword 与字典的字段、可空性、注释和主键一致
+37 PASS  source_record 与字典的字段、可空性、注释和主键一致
+38 PASS  researcher_alias 与字典的字段、可空性、注释和主键一致
+39 PASS  institution_alias 与字典的字段、可空性、注释和主键一致
+40 PASS  paper_writer 与字典的字段、可空性、注释和主键一致
+41 PASS  paper_affiliation 与字典的字段、可空性、注释和主键一致
+42 PASS  paper_raw_affiliation 与字典的字段、可空性、注释和主键一致
+43 PASS  patent_inventor 与字典的字段、可空性、注释和主键一致
+44 PASS  patent_applicant_person 与字典的字段、可空性、注释和主键一致
+45 PASS  patent_applicant_org 与字典的字段、可空性、注释和主键一致
+46 PASS  paper_topic 与字典的字段、可空性、注释和主键一致
+47 PASS  paper_keyword 与字典的字段、可空性、注释和主键一致
+48 PASS  patent_topic 与字典的字段、可空性、注释和主键一致
+49 PASS  patent_keyword 与字典的字段、可空性、注释和主键一致
+50 PASS  重复公告号 被拒绝 (1062)
+51 PASS  重复申请标识 被拒绝 (1062)
+52 PASS  公开早于申请 被拒绝 (3819)
+53 PASS  重复 DOI 被拒绝 (1062)
+54 PASS  重复 ORCID 被拒绝 (1062)
+55 PASS  重复 ROR 被拒绝 (1062)
+56 PASS  空白题名 被拒绝 (3819)
+57 PASS  重复来源内编号 被拒绝 (1062)
+58 PASS  类型错配 被拒绝 (3819)
+59 PASS  多实体同时匹配 被拒绝 (3819)
+60 PASS  待核验预先匹配 被拒绝 (3819)
+61 PASS  未说明核验结果 被拒绝 (3819)
+62 PASS  非法类别 被拒绝 (1265)
+63 PASS  非法状态 被拒绝 (1265)
+64 PASS  非作者署名 被拒绝 (1452)
+65 PASS  非作者原始署名 被拒绝 (1452)
+66 PASS  重复位次 被拒绝 (1062)
+67 PASS  零位次 被拒绝 (3819)
+68 PASS  重复主题关联 被拒绝 (1062)
+69 PASS  负数词频 被拒绝 (3819)
+70 PASS  零词频 被拒绝 (3819)
+71 PASS  删除被引用论文 被拒绝 (1451)
+72 PASS  修改自然标识后联系仍有效
+73 PASS  核验后关联实体
+74 PASS  成果检索 页面
+75 PASS  年度趋势 页面
+76 PASS  研究人员 页面
+77 PASS  机构合作 页面
+78 PASS  跨源关联 页面
+79 PASS  质量检查 页面
+80 PASS  来源核验 页面
+81 PASS  数据维护 页面
+82 PASS  论文详情
+83 PASS  专利详情
+84 PASS  拒绝无令牌写请求
+85 PASS  数据维护表单 data_source
+86 PASS  数据维护表单 paper
+87 PASS  数据维护表单 patent
+88 PASS  数据维护表单 researcher
+89 PASS  数据维护表单 institution
+90 PASS  数据维护表单 topic
+91 PASS  数据维护表单 keyword
+92 PASS  数据维护表单 source_record
+93 PASS  数据维护表单 researcher_alias
+94 PASS  数据维护表单 institution_alias
+95 PASS  数据维护表单 paper_writer
+96 PASS  数据维护表单 paper_affiliation
+97 PASS  数据维护表单 paper_raw_affiliation
+98 PASS  数据维护表单 patent_inventor
+99 PASS  数据维护表单 patent_applicant_person
+100 PASS  数据维护表单 patent_applicant_org
+101 PASS  数据维护表单 paper_topic
+102 PASS  数据维护表单 paper_keyword
+103 PASS  数据维护表单 patent_topic
+104 PASS  数据维护表单 patent_keyword
+105 PASS  质量提示区分原始署名与规范署名
+106 PASS  无主题论文仍能追溯原始机构与来源
+107 PASS  拦截倒置的日期区间
+108 PASS  核验编号非法时拒绝请求
+109 PASS  防止已关联来源被重复提交
+110 PASS  防止过期表单覆盖核验状态
+111 PASS  拒绝不充分匹配 无方式
+112 PASS  拒绝不充分匹配 标识符比对
+113 PASS  拒绝不充分匹配 多字段比对
+114 PASS  拒绝不充分匹配 原始资料核对
+115 PASS  无效匹配不改变核验状态
+116 PASS  机构标识符一致
+117 PASS  多字段比对
+118 PASS  核对原始资料
+119 PASS  证据不足可登记未匹配
+120 PASS  缺少 ORCID 时禁止按标识匹配
+通过 120 项

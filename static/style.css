@@ -38,3 +38,5 @@ h4{font-size:15px;margin:22px 0 8px}.result-count{font-weight:400;font-size:12px
 .empty,.message{padding:18px}.empty strong{font-size:15px}.empty p{margin:6px 0 0}.message{border-color:#8bc7c2;background:#eaf9f6;color:#105d59;margin-top:0}
 @media(max-width:1050px){.layout{grid-template-columns:190px minmax(0,1fr)}main{padding:23px 20px}.stats{grid-template-columns:repeat(3,minmax(0,1fr))}.workspace header{padding:15px 20px}}
 @media(max-width:680px){.layout{display:block}.sidebar{padding:12px}.brand{padding:0 8px 10px}.sidebar nav{display:flex;overflow:auto;gap:4px}.sidebar nav a{white-space:nowrap;flex:0 0 auto;padding:7px 9px}.sidebar nav a.on{box-shadow:inset 0 -2px #55d1c4}.workspace header{padding:10px 14px}.workspace header strong{font-size:14px}.workspace header span{font-size:10px}main{padding:17px 12px 50px}.stats{gap:7px;margin-bottom:18px}.stats span{padding:9px 10px}.stats b{font-size:21px}.page-heading h1{font-size:22px}.filter input,.filter select{min-width:126px;max-width:100%}.filter input[name=q]{width:auto}form{padding:12px;gap:9px}.brand-mark{height:32px;width:32px}.brand{font-size:18px}}
+
+.record label[hidden]{display:none}

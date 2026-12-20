@@ -71,7 +71,7 @@ with connect() as db, db.cursor() as c:
         "不同来源可复用内部编号",
     )
     ok(
-        len(q(6)) == 11 and sum(row["问题"] == "疑似重复机构" for row in q(6)) == 1,
+        len(q(6)) == 13 and sum(row["问题"] == "疑似重复机构" for row in q(6)) == 1,
         "Q6 全名与简称同时命中只报告一次",
     )
     ok(
@@ -233,7 +233,7 @@ with connect() as db, db.cursor() as c:
         "修改自然标识后联系仍有效",
     )
     c.execute(
-        "UPDATE source_record SET verify_status='已核验',verify_basis='样例',institution_id=1 WHERE source_locator=34"
+        "UPDATE source_record SET verify_status='已核验',verify_basis='DEMO-I01',verify_method='标识符比对',institution_id=1 WHERE source_locator=34"
     )
     ok(
         read(c, "SELECT match_state FROM v_review WHERE source_locator=34")[0][
@@ -289,4 +289,20 @@ ok(
     == 409,
     "防止过期表单覆盖核验状态",
 )
+for method, basis, detail, msg in [
+    ("", "仅名称相同", "", "请选择匹配方式"),
+    ("标识符比对", "DEMO-I02", "", "与目标实体一致"),
+    ("多字段比对", "仅名称相同", "名称相同", "仅凭名称"),
+    ("原始资料核对", "北辰大", "", "仅凭名称"),
+]:
+    resp = cl.post("/review", data=dict(token=token, id=34, target=1, method=method,
+                   basis=basis, detail=detail), follow_redirects=True)
+    ok(msg in resp.text, "拒绝不充分匹配 " + (method or "无方式"))
+with connect() as db, db.cursor() as c:
+    ok(read(c, "SELECT match_state FROM v_review WHERE source_locator=34")[0]["match_state"]=="待核验", "无效匹配不改变核验状态")
+    ok(check_evidence(c,"机构",1,"标识符比对","DEMO-I01","","北辰大") is None, "机构标识符一致")
+    ok(check_evidence(c,"机构",1,"多字段比对","地址一致","更名记录一致","北辰大") is None, "多字段比对")
+    ok(check_evidence(c,"机构",1,"原始资料核对","学校更名公告","校址及历史名称一致","北辰大") is None, "核对原始资料")
+    ok(check_evidence(c,"机构",0,None,"仅名称相同","","北辰大") is None, "证据不足可登记未匹配")
+    ok(check_evidence(c,"人员",2,"标识符比对","DEMO-R01","","陈晨") is not None, "缺少 ORCID 时禁止按标识匹配")
 print("通过", count, "项")
