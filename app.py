@@ -1,6 +1,6 @@
 """第六组 · 生成式人工智能成果库。仅在本机运行。"""
 
-import os, json, secrets, getpass, sys, re, unicodedata
+import os, json, secrets, getpass, sys
 from pathlib import Path
 from flask import (
     Flask,
@@ -14,6 +14,7 @@ from flask import (
 )
 import pymysql
 from db import connect, sql, install, query, read
+from evidence import entities, fields, verify_evidence
 
 ROOT = Path(__file__).resolve().parent
 META = json.loads((ROOT / "schema.json").read_text(encoding="utf8"))
@@ -44,46 +45,6 @@ notes = [
     "请先比对原始资料。同名不足以确认身份。证据不足时，可保留待核验或登记未匹配原因。",
     "选择表查看记录或追加数据。请先录入实体，再按编号建立联系。",
 ]
-entities = {
-    "论文": ("paper", "paper_title", "doi"),
-    "专利": ("patent", "patent_title", "patent_apply_id"),
-    "机构": ("institution", "inst_name", "ror"),
-    "人员": ("researcher", "standard_name", "orcid"),
-}
-
-
-evidence_fields = {
-    "论文": ("DOI", "作者、日期、载体"),
-    "专利": ("申请标识", "申请人、申请日、发明人"),
-    "人员": ("ORCID", "工作单位、成果、履历"),
-    "机构": ("ROR", "地址、主管单位、更名记录"),
-}
-
-
-def check_evidence(c, kind, target, method, basis, detail, original_name):
-    if not target:
-        return None if not method else "保留未匹配时请只填写原因，不选择匹配方式。"
-    if method not in ("标识符比对", "多字段比对", "原始资料核对"):
-        return "请选择匹配方式。"
-    table, name, code = entities[kind]
-    c.execute(f"SELECT {name} AS label, {code} AS code FROM {table} WHERE {table}_id=%s FOR SHARE", (target,))
-    row = c.fetchone()
-    if not row:
-        return "所选实体不存在。"
-    if method == "标识符比对":
-        if not row["code"] or basis.casefold() != row["code"].strip().casefold():
-            return f"请填写与目标实体一致的{evidence_fields[kind][0]}，缺少标识时请选择其他方式。"
-    else:
-        def normalize(value):
-            return re.sub(r"[\W_]+", "", unicodedata.normalize("NFKC", value or "")).casefold()
-
-        fields = [normalize(basis), normalize(detail)]
-        names = {normalize(original_name), normalize(row["label"])}
-        if (len(set(fields)) < 2 or any(len(v) < 2 or v in names or
-                re.fullmatch(r"(仅|只)?(凭|因|有)?(同名|重名|名称|姓名|名字|题名|标题|机构名)(相同|一样|一致|匹配|合并)?", v)
-                for v in fields)):
-            return "仅凭名称不能匹配。请分别填写两项比对信息，或原始资料出处和核对结果。"
-    return None
 
 
 @app.before_request
@@ -121,7 +82,7 @@ def home():
                 c,
                 "SELECT * FROM v_review ORDER BY target_id IS NULL DESC,source_locator DESC",
             )
-            for kind, (t, name, code) in entities.items():
+            for kind, (t, name, code, _) in entities.items():
                 choices[kind] = read(
                     c, f"SELECT {t}_id id,{name} label,{code} code FROM {t} ORDER BY 1"
                 )
@@ -140,7 +101,8 @@ def home():
             titles=titles,
             notes=notes,
             meta=META,
-            evidence_fields=evidence_fields,
+            fields=fields,
+            entities=entities,
         )
 
 
@@ -171,15 +133,10 @@ def review():
         if r[0]["verify_status"] == "已核验" and not target:
             abort(409)
         kind = r[0]["object_type"]
-        method = f.get("method", "").strip() or None
-        detail = f.get("detail", "").strip()
-        error = check_evidence(c, kind, target, method, basis, detail, r[0]["original_name"])
-        if method in ("多字段比对", "原始资料核对"):
-            basis = f"{basis}；{detail}"
-            if len(basis) > 500:
-                error = "两项核验依据合计不能超过 499 个字符。"
-        if error:
-            flash(error)
+        try:
+            method, basis = verify_evidence(c, kind, target, r[0]["original_name"], f)
+        except ValueError as error:
+            flash(f"源记录 #{rid} · {error}")
             return redirect("/?n=7")
         col = entities[kind][0] + "_id"
         c.execute(

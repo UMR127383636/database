@@ -199,3 +199,25 @@ MySQL 8.0.46
 119 PASS  证据不足可登记未匹配
 120 PASS  缺少 ORCID 时禁止按标识匹配
 通过 120 项
+
+来源核验专项测试（模拟库，逐例回滚）
+test_all_evidence_paths (tests.test_evidence.ReviewTest.test_all_evidence_paths) ... ok
+test_document_needs_matching_fact (tests.test_evidence.ReviewTest.test_document_needs_matching_fact) ... ok
+test_duplicate_and_missing_values (tests.test_evidence.ReviewTest.test_duplicate_and_missing_values) ... ok
+test_identifier (tests.test_evidence.ReviewTest.test_identifier) ... ok
+test_institution (tests.test_evidence.ReviewTest.test_institution) ... ok
+test_invalid_evidence_categories (tests.test_evidence.ReviewTest.test_invalid_evidence_categories) ... ok
+test_no_match_for_other_person_with_same_name (tests.test_evidence.ReviewTest.test_no_match_for_other_person_with_same_name) ... ok
+test_paper (tests.test_evidence.ReviewTest.test_paper) ... ok
+test_patent_roles_and_missing_publication (tests.test_evidence.ReviewTest.test_patent_roles_and_missing_publication) ... ok
+test_person_and_previous_unmatched (tests.test_evidence.ReviewTest.test_person_and_previous_unmatched) ... ok
+test_second_fact_must_also_match (tests.test_evidence.ReviewTest.test_second_fact_must_also_match) ... ok
+test_storage_length_includes_labels (tests.test_evidence.ReviewTest.test_storage_length_includes_labels) ... ok
+test_two_rephrasings_of_same_name (tests.test_evidence.ReviewTest.test_two_rephrasings_of_same_name) ... ok
+test_unmatched_stays_unlinked (tests.test_evidence.ReviewTest.test_unmatched_stays_unlinked) ... ok
+test_untyped_legacy_form (tests.test_evidence.ReviewTest.test_untyped_legacy_form) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 0.257s
+
+OK
