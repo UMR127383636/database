@@ -35,20 +35,61 @@ def sql(name):
     return sections[name].strip()
 
 
+def missing_objects(c):
+    """检查旧库及中断的升级，只补建尚不存在的数据库对象。"""
+    missing = []
+    c.execute("""SELECT 1 FROM information_schema.triggers
+        WHERE trigger_schema=DATABASE() AND trigger_name='trg_verify_identifier'
+        AND event_object_table='source_record' AND event_manipulation='UPDATE'
+        AND action_timing='AFTER'""")
+    if not c.fetchone():
+        missing.append("04_trigger.sql")
+    c.execute("""SELECT 1 FROM information_schema.routines
+        WHERE routine_schema=DATABASE() AND routine_type='PROCEDURE'
+        AND routine_name='get_topic_trend'""")
+    if not c.fetchone():
+        missing.append("05_trend.sql")
+    return missing
+
+
+def run_section(c, name):
+    script = "\n".join(line for line in sql(name).splitlines()
+                       if not line.lstrip().startswith("--"))
+    # DELIMITER 是 Workbench 客户端指令。向 MySQL 发送整个触发器定义。
+    if script.startswith("DELIMITER $$"):
+        definition, end = script.removeprefix("DELIMITER $$").split("$$")
+        if end.strip() != "DELIMITER ;":
+            raise ValueError(f"{name} 结束分隔符错误")
+        c.execute(definition.strip())
+        return
+    for stmt in script.split(";"):
+        if stmt.strip():
+            c.execute(stmt)
+
+
 def install(demo):
     with connect(True) as db, db.cursor() as c:
         c.execute("SHOW DATABASES LIKE 'tech6'")
         if c.fetchone():
             raise SystemExit("tech6 已存在，已停止初始化，未修改原库。")
-        for name in ["01_schema.sql", "03_views.sql"] + (
-            ["02_demo.sql"] if demo else []
-        ):
-            script = "\n".join(line for line in sql(name).splitlines() if not line.lstrip().startswith("--"))
-            for stmt in script.split(";"):
-                if stmt.strip():
-                    c.execute(stmt)
+        for name in ["01_schema.sql", "03_views.sql", "04_trigger.sql", "05_trend.sql"]:
+            run_section(c, name)
+        if demo:
+            run_section(c, "02_demo.sql")
         db.commit()
         print("tech6 初始化完成")
+
+
+def query_result(c, n):
+    # 不执行示例 SET 语句，以免覆盖网页传入的参数。
+    statement = sql(f"Q{n}.sql")
+    start = "CALL " if n == 2 else "WITH "
+    c.execute(statement[statement.index(start):])
+    rows = c.fetchall()
+    # CALL 最后还会返回一个状态结果集。
+    while c.nextset():
+        pass
+    return rows
 
 
 def query(c, n, a):
@@ -69,9 +110,7 @@ def query(c, n, a):
             "公开" if a.get("clock") == "公开" else "申请",
         ),
     )
-    statement = sql(f"Q{n}.sql")
-    c.execute(statement[statement.index("WITH ") :])
-    return c.fetchall()
+    return query_result(c, n)
 
 
 def read(c, s, args=None):

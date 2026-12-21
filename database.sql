@@ -1,5 +1,5 @@
 -- 知源：生成式人工智能科技情报数据库（MySQL 8.0.16+）
--- 首次在不存在 tech6 的空环境中执行。包含20张基本表、6个视图、Q1至Q6。
+-- 首次在不存在 tech6 的空环境中执行。含20张基本表、6个视图、1个触发器、1个存储过程和Q1至Q6。
 -- 不含样例数据。若需测试，在新建空库中另执行 tests/demo_data.sql。
 -- 之后只需执行对应查询段，勿重复执行建库建表。
 
@@ -290,6 +290,60 @@ CASE WHEN verify_status='待核验' THEN '待核验'
 WHEN COALESCE(paper_id,patent_id,researcher_id,institution_id) IS NULL THEN '已核验未匹配'
 ELSE '已匹配' END match_state FROM source_record s JOIN data_source d USING(source_id);
 
+-- @section 04_trigger.sql
+-- 先通过 CHECK 和外键，再核对本次 UPDATE 提交的标识符。失败时 InnoDB 撤销该语句。
+DELIMITER $$
+CREATE TRIGGER trg_verify_identifier AFTER UPDATE ON source_record
+FOR EACH ROW
+BEGIN
+  DECLARE expected_code VARCHAR(150);
+  IF NEW.verify_method='标识符比对' AND NOT (
+    (OLD.verify_method <=> NEW.verify_method)
+    AND (CAST(OLD.verify_basis AS BINARY) <=> CAST(NEW.verify_basis AS BINARY))
+    AND (OLD.paper_id <=> NEW.paper_id) AND (OLD.patent_id <=> NEW.patent_id)
+    AND (OLD.researcher_id <=> NEW.researcher_id) AND (OLD.institution_id <=> NEW.institution_id)
+  ) THEN
+    CASE NEW.object_type
+      WHEN '论文' THEN
+        SELECT doi INTO expected_code FROM paper WHERE paper_id=NEW.paper_id FOR SHARE;
+      WHEN '专利' THEN
+        SELECT patent_apply_id INTO expected_code FROM patent WHERE patent_id=NEW.patent_id FOR SHARE;
+      WHEN '人员' THEN
+        SELECT orcid INTO expected_code FROM researcher WHERE researcher_id=NEW.researcher_id FOR SHARE;
+      WHEN '机构' THEN
+        SELECT ror INTO expected_code FROM institution WHERE institution_id=NEW.institution_id FOR SHARE;
+    END CASE;
+    IF expected_code IS NULL OR
+       CAST(LOWER(TRIM(expected_code)) AS BINARY) <> CAST(LOWER(TRIM(NEW.verify_basis)) AS BINARY) THEN
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='目标标识符缺失或与核验依据不一致';
+    END IF;
+  END IF;
+END$$
+DELIMITER ;
+
+-- @section 05_trend.sql
+-- Q2 共用一个只读过程。主题、来源用 0 表示不限，起止日期用 NULL 表示不限。
+CREATE PROCEDURE get_topic_trend(
+  IN p_topic INT, IN p_src INT, IN p_q TEXT,
+  IN p_d1 DATE, IN p_d2 DATE, IN p_clock VARCHAR(10)
+)
+READS SQL DATA
+SQL SECURITY INVOKER
+WITH selected AS (
+ SELECT w.kind, IF(w.kind='专利' AND p_clock='公开',w.disclosed,w.dt) event_day
+ FROM v_work w
+ WHERE (p_q='' OR LOCATE(p_q,w.title)>0)
+ AND (p_topic=0 OR EXISTS (SELECT 1 FROM v_topic t WHERE t.kind=w.kind AND t.wid=w.wid AND t.topic_id=p_topic))
+ AND EXISTS (SELECT 1 FROM v_source s WHERE s.kind=w.kind AND s.wid=w.wid
+             AND (p_src=0 OR s.source_id=p_src))
+)
+SELECT YEAR(event_day) 年份,SUM(kind='论文') 论文数,SUM(kind='专利') 专利数
+FROM selected
+WHERE event_day IS NOT NULL
+  AND (p_d1 IS NULL OR event_day>=p_d1)
+  AND (p_d2 IS NULL OR event_day<=p_d2)
+GROUP BY YEAR(event_day) ORDER BY 年份;
+
 -- Q1 至 Q5 只纳入至少有一条已核验来源的成果。无来源成果保留在 Q6。
 -- @section Q1.sql
 USE tech6;
@@ -317,21 +371,7 @@ FROM works w ORDER BY event_day DESC,kind,wid;
 USE tech6;
 SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
 SET @topic=0,@src=0,@q='',@d1='',@d2='',@clock='申请';
-SET SESSION group_concat_max_len = 1048576;
-WITH selected AS (
- SELECT w.*,IF(w.kind='专利' AND @clock='公开',w.disclosed,w.dt) event_day
- FROM v_work w
- WHERE (@q='' OR LOCATE(@q,w.title)>0)
- AND (@topic=0 OR EXISTS (SELECT 1 FROM v_topic t WHERE t.kind=w.kind AND t.wid=w.wid AND t.topic_id=@topic))
- AND EXISTS (SELECT 1 FROM v_source s WHERE s.kind=w.kind AND s.wid=w.wid
-             AND (@src=0 OR s.source_id=@src))
-), works AS (
- SELECT * FROM selected WHERE (@d1='' OR event_day>=NULLIF(@d1,''))
- AND (@d2='' OR event_day<=NULLIF(@d2,''))
- AND (kind='论文' OR @clock='申请' OR event_day IS NOT NULL)
-)
-SELECT YEAR(event_day) 年份,SUM(kind='论文') 论文数,SUM(kind='专利') 专利数
-FROM works GROUP BY YEAR(event_day) ORDER BY 年份;
+CALL get_topic_trend(@topic,@src,@q,NULLIF(@d1,''),NULLIF(@d2,''),@clock);
 
 -- @section Q3.sql
 USE tech6;

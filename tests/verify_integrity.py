@@ -5,7 +5,7 @@ import getpass
 import os
 from pathlib import Path
 import pymysql
-from db import sql
+from db import missing_objects, query_result
 
 ROOT = Path(__file__).resolve().parent.parent
 mode = "STRICT_TRANS_TABLES,NO_ZERO_DATE,NO_ZERO_IN_DATE,ONLY_FULL_GROUP_BY,NO_ENGINE_SUBSTITUTION"
@@ -44,16 +44,16 @@ with db, db.cursor() as c:
             raise AssertionError(f"{label}: 非法写入未被拒绝")
 
     def execute_query(n, filters=None):
-        s = sql(f"Q{n}.sql")
         c.execute("SET SESSION group_concat_max_len=1048576")
         c.execute("SET @topic=0,@src=0,@q='',@d1='',@d2='',@clock='申请'")
         if filters:
             c.execute(filters)
-        return rows(s[s.index("WITH "):])
+        return query_result(c, n)
 
     try:
         print("MySQL", scalar("SELECT VERSION()"))
         ok(rows("SELECT TABLE_TYPE,COUNT(*) FROM information_schema.tables WHERE table_schema='tech6' GROUP BY TABLE_TYPE") == (("BASE TABLE", 20), ("VIEW", 6)), "20 张基本表与 6 个视图")
+        ok(not missing_objects(c), "来源核验触发器和年度趋势存储过程已安装")
         ok(tuple(scalar(f"SELECT COUNT(*) FROM {t}") for t in ("paper","patent","researcher","institution","data_source","source_record")) == (6,4,5,4,3,17), "初始化样例数量")
         ok(scalar("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='tech6' AND table_type='BASE TABLE' AND engine='InnoDB'") == 20, "基本表全部采用事务引擎")
         ok(scalar("SELECT COUNT(DISTINCT table_name) FROM information_schema.table_constraints WHERE table_schema='tech6' AND constraint_type='PRIMARY KEY'") == 20, "每张基本表均有主键")
@@ -63,6 +63,11 @@ with db, db.cursor() as c:
         ok(len(execute_query(1, "SET @topic=1,@src=2,@q='检索',@d1='2023-01-01',@d2='2023-12-31'")) == 1, "Q1 时间、主题、来源联合筛选")
         ok([int(r[2]) for r in execute_query(2, "SET @clock='公开'")] == [0,1,1,1], "Q2 公开年排除未知公开日")
         ok(sum(int(r[1]) for r in execute_query(2, "SET @topic=1")) == 3, "Q2 多源多主题按成果去重")
+        ok(execute_query(2, "SET @topic=1,@src=2,@q='检索',@d1='2023-05-01',@d2='2023-05-01'")
+           == ((2023,1,0),), "Q2 存储过程保留组合筛选及首尾日期")
+        ok(execute_query(2, "SET @topic=1,@src=2,@q='跨模态',@clock='公开',@d1='2025-01-01'")
+           == ((2025,0,1),), "Q2 存储过程按公开年统计跨源专利")
+        ok(execute_query(2, "SET @q='不存在的样例题名'") == (), "Q2 空结果")
         ok(execute_query(3, "SET @topic=1")[0][2] == 3, "Q3 多机构署名不重复计数")
         ok(len(execute_query(4, "SET @topic=1")) == 4, "Q4 机构合作关系")
         ok({r[0] for r in execute_query(5, "SET @topic=1")} == {"检索增强生成"}, "Q5 只返回所选主题")
@@ -81,6 +86,33 @@ with db, db.cursor() as c:
         ok(not any(r[3]==1 for r in execute_query(4)), "Q4 不计未溯源合作")
         ok(not any(r[2]==1 for r in execute_query(5)), "Q5 不显示无来源成果")
         ok({r[4] for r in execute_query(6) if r[0]=="成果无来源" and r[1]==1}=={"论文","专利"}, "Q6 仍列出无来源成果")
+        c.execute("ROLLBACK TO SAVEPOINT source_checks")
+        # 直接执行 UPDATE，验证数据库本身能拒绝错误标识，且不改变原记录。
+        for kind, col, code in [
+            ("论文", "paper_id", "10.0000/demo.01"),
+            ("专利", "patent_id", "DEMO-A01"),
+            ("人员", "researcher_id", "DEMO-R01"),
+            ("机构", "institution_id", "DEMO-I01"),
+        ]:
+            c.execute("INSERT INTO source_record(source_id,inner_record_id,object_type,verify_status) "
+                      "VALUES(1,%s,%s,'待核验')", ("verify-test-" + kind, kind))
+            locator = c.lastrowid
+            change = (f"UPDATE source_record SET verify_status='已核验',verify_method='标识符比对',"
+                      f"{col}=1,verify_basis=%s WHERE source_locator={locator}")
+            reject(kind+" 标识符不符", c.mogrify(change, ("INVALID",)), (1644,))
+            ok(scalar(f"SELECT match_state FROM v_review WHERE source_locator={locator}") == "待核验",
+               kind+" 被拒绝后仍待核验")
+            c.execute(change, (" " + code.lower() + " ",))
+            ok(scalar(f"SELECT {col} FROM source_record WHERE source_locator={locator}") == 1,
+               kind+" 标识符匹配")
+            reject(kind+" 已关联后修改为错误依据", c.mogrify(change, ("INVALID",)), (1644,))
+        reject("机构缺少 ROR", "UPDATE source_record SET institution_id=2,verify_status='已核验',"
+               "verify_method='标识符比对',verify_basis='DEMO-I01' WHERE source_locator=34", (1644,))
+        reject("更换专利后旧标识失效", "UPDATE source_record SET patent_id=1,verify_basis='DEMO-A02' "
+               "WHERE source_locator=37", (1644,))
+        c.execute("UPDATE source_record SET collect_batch='C1' WHERE source_locator=33")
+        ok(scalar("SELECT collect_batch FROM source_record WHERE source_locator=33") == "C1",
+           "修改采集批次无需重新核验历史依据")
         c.execute("ROLLBACK TO SAVEPOINT source_checks")
         case_list = [
             ("缺少核验方式","UPDATE source_record SET verify_status='已核验',institution_id=1,verify_basis='仅名称相同' WHERE source_locator=34",(3819,)),

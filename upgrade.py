@@ -4,7 +4,7 @@ import getpass
 import os
 import re
 
-from db import connect, read, sql
+from db import connect, missing_objects, read, run_section, sql
 
 METHODS = ("标识符比对", "多字段比对", "原始资料核对")
 
@@ -23,6 +23,8 @@ def upgrade(apply):
             IS NOT NULL""" + (" AND verify_method IS NULL" if has_column else "") +
             " ORDER BY source_locator")
         print("需人工确认核验方式的历史匹配记录数", len(pending))
+        missing = missing_objects(c)
+        print("需补建的对象", "、".join(missing) or "无")
         if not apply:
             print("只读检查。请先备份并暂停写入，再运行 python upgrade.py --apply。")
             return
@@ -51,11 +53,11 @@ def upgrade(apply):
             if bad:
                 raise SystemExit(f"核验依据不符合约束，请复核后重试。源记录编号 {bad}")
             c.execute("ALTER TABLE source_record ADD " + constraint)
-        for stmt in sql("03_views.sql").split(";"):
-            if stmt.strip() and not stmt.strip().startswith("--"):
-                c.execute(stmt)
+        run_section(c, "03_views.sql")
+        for name in missing:
+            run_section(c, name)
         db.commit()
-        print("升级完成。已更新来源核验约束及视图，保留原有记录。")
+        print("升级完成。核验约束、视图、触发器及年度趋势存储过程已就绪，保留原有记录。")
 
 
 if __name__ == "__main__":

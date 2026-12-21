@@ -24,10 +24,10 @@
 
 | 当前情况 | 选择与结果 |
 | --- | --- |
-| 本机没有 `tech6`，想从空库开始 | 选 `Y`，创建 20 张基本表和 6 个视图，再启动网页。初次查询为空是正常的。 |
+| 本机没有 `tech6`，想从空库开始 | 选 `Y`，创建 20 张基本表、6 个视图、1 个触发器和 1 个存储过程，再启动网页。初次查询为空是正常的。 |
 | 已经建好当前版本的 `tech6` | 选 `N`，直接使用现有数据。 |
 | 本机没有 `tech6`，想直接看模拟结果 | 使用下方命令行的 `--init --demo`，完成后再选 `N`。 |
-| 已有旧版 `tech6`，启动时提示缺少核验约束或视图字段 | 先看[数据库升级](#数据库升级)，不要重复建库。 |
+| 已有旧版 `tech6`，启动时提示缺少核验约束、视图字段、触发器或存储过程 | 先看[数据库升级](#数据库升级)，不要重复建库。 |
 
 > 浏览器访问 Flask 的 **8080** 端口。Flask 默认通过 MySQL 的 **3306** 端口连接数据库。这套教学系统仅供本机使用，请勿直接开放到公网。
 
@@ -60,7 +60,7 @@ py -3 -m venv .venv
 
 ### 单独运行 SQL
 
-在**尚不存在 `tech6`** 的环境中，执行一次 [database.sql](database.sql) 即可建库、建表、创建视图并运行六类查询。文件默认不导入数据。若希望给刚建好的空库添加演示数据，单独执行一次 [tests/demo_data.sql](tests/demo_data.sql)。已用 `--demo` 初始化的库无需再导入。
+在**尚不存在 `tech6`** 的环境中，执行一次 [database.sql](database.sql) 即可建库、建表、创建视图、触发器及存储过程，并运行六类查询。Workbench 需要连同触发器前后的 `DELIMITER` 指令一起执行。文件默认不导入数据。若希望给刚建好的空库添加演示数据，单独执行一次 [tests/demo_data.sql](tests/demo_data.sql)。已用 `--demo` 初始化的库无需再导入。
 
 已有数据库只需选中对应的完整查询段，例如从 `-- @section Q2.sql` 开始，到 `-- @section Q3.sql` 之前结束。直接修改该段的 `SET` 参数行，避免被段内默认值覆盖。
 
@@ -70,7 +70,7 @@ py -3 -m venv .venv
 
 | 文件 | 负责什么 |
 | --- | --- |
-| [database.sql](database.sql) | 正式 SQL 的统一入口。`01_schema.sql` 定义表和约束，`03_views.sql` 定义视图，`Q1.sql` 至 `Q6.sql` 定义查询。这些名称都是文件内的段名。 |
+| [database.sql](database.sql) | 正式 SQL 的统一入口。`01_schema.sql` 定义表和约束，`03_views.sql` 定义视图，`04_trigger.sql` 和 `05_trend.sql` 定义核验触发器与年度趋势存储过程，`Q1.sql` 至 `Q6.sql` 定义查询。这些名称都是文件内的段名。 |
 | [db.py](db.py) | `connect()` 连接 MySQL，`install()` 检查是否已建库，`sql()` 按段读取 SQL，`query()` 校验日期并执行查询。 |
 | [app.py](app.py) | `/` 显示查询与维护页面，`/detail/<kind>/<wid>` 查看成果详情，`/add` 新增记录，`/review` 调用 `check_evidence()` 检查核验信息并保存结果。 |
 | [schema.json](schema.json) | 告诉维护页面每张表有哪些字段、类型、必填项和中文名称。实际数据库约束由 SQL 定义。 |
@@ -81,7 +81,7 @@ py -3 -m venv .venv
 
 ## 建表过程
 
-**8 → 17 → 20** 表示从 ER 图推导关系表的过程。运行初始化脚本时会一次建好 20 张表。
+**8 → 17 → 20** 表示从 ER 图推导关系表的过程。运行初始化脚本时会一次建好 20 张表。触发器和存储过程都不会增加表的数量。
 
 ### 第一步，先确定 8 个基础实体
 
@@ -191,6 +191,25 @@ FOREIGN KEY (researcher_id) REFERENCES researcher (researcher_id)
 
 `source_record.verify_status` 只存「待核验」或「已核验」。视图 `v_review` 结合目标外键计算上面的三种状态。数据库约束 `chk_source_evidence` 要求已匹配的记录具备有效的核验方式和依据。
 
+### 核验触发器如何工作
+
+在「来源核验」中选择标识符比对，网页先检查输入。提交 `UPDATE source_record` 时，MySQL 再执行 `trg_verify_identifier`。当关联目标、核验方式或依据改变且新方式为标识符比对时，触发器读取目标实体的 DOI、申请标识、ORCID 或 ROR，与填写值比对。忽略首尾空格和英文字母大小写。目标没有标识或标识不符，MySQL 报错 1644 并撤销这条更新。
+
+例如，模拟库中的源记录 34 是待核验机构，机构 1 的 ROR 是 `DEMO-I01`。以下操作可在独立模拟库中演示，最后回滚。
+
+```sql
+USE tech6;
+START TRANSACTION;
+UPDATE source_record
+SET institution_id=1, verify_status='已核验',
+    verify_method='标识符比对', verify_basis='DEMO-I01'
+WHERE source_locator=34 AND verify_status='待核验';
+SELECT source_locator,match_state,verify_basis FROM v_review WHERE source_locator=34;
+ROLLBACK;
+```
+
+将示例中的依据换成 `DEMO-I02` 可验证拒绝路径。若 Workbench 遇错停止，手动执行 `ROLLBACK;`。此触发器只检查更新时的标识符匹配。直接 INSERT 以及导入前已匹配的记录需要另行核对。多字段比对和原始资料核对仍由人工判断。系统保留当前核验结果，不记录修改历史。
+
 ## 视图与查询
 
 ### 6 个视图各自整理什么
@@ -244,9 +263,21 @@ SET @topic=1, @src=0, @q='', @d1='2023-01-01', @d2='2025-12-31', @clock='申请'
 
 模拟库中主题 1 是「检索增强生成」。`@topic` 和 `@src` 填编号，0 表示不限。`@q` 是标题片段，`@d1` 和 `@d2` 包含起止两天，空字符串表示不限。`@clock` 选「申请」或「公开」。Q6 固定检查全库。
 
+### Q2 年度趋势存储过程
+
+网页和 SQL 查询共用 `get_topic_trend`。六个参数依次是主题编号、来源编号、标题片段、起始日、截止日、专利日期口径。可在 Workbench 中直接调用。
+
+```sql
+USE tech6;
+CALL get_topic_trend(0, 0, '', NULL, NULL, '申请');
+CALL get_topic_trend(1, 0, '', '2023-01-01', '2025-12-31', '公开');
+```
+
+直接调用时，不限日期传 `NULL`。Q2 的 `CALL` 语句会将网页的空日期自动转为 `NULL`。论文按发表日，专利按申请日或公开日，只有已核验并匹配来源的成果参与统计。存储过程只查询数据。
+
 ## 数据库升级
 
-只有旧版 `tech6` 缺少核验方式字段、约束或相关视图字段时，才需要运行 [upgrade.py](upgrade.py)。已有当前结构的数据库更换网页代码后可直接启动。
+旧版 `tech6` 即使已有 20 张表和 6 个视图，也需要用 [upgrade.py](upgrade.py) 补建触发器和存储过程。无需重新初始化或导入数据。建库或升级账号需有 TRIGGER、CREATE ROUTINE 等权限，网页账号需能查看触发器和执行存储过程。
 
 先备份旧库并停止写入。准备好 Python 依赖，确认连接的是需要升级的数据库。在项目根目录先执行只读检查。
 
@@ -260,7 +291,7 @@ SET @topic=1, @src=0, @q='', @d1='2023-01-01', @d2='2025-12-31', @clock='申请'
 .\.venv\Scripts\python.exe upgrade.py --apply
 ```
 
-按提示逐条确认历史匹配的核验方式。证据不足时按回车退出，人工复核后再继续。脚本补充 `verify_method`、`chk_source_evidence` 并刷新视图。MySQL 的结构变更会隐式提交，中断后请保持停写，检查进度再重试。升级完成后启动时选 `N`。
+按提示逐条确认历史匹配的核验方式。证据不足时按回车退出，人工复核后再继续。脚本按需补充 `verify_method`、`chk_source_evidence`，刷新视图并补建缺少的触发器和存储过程。MySQL 的结构变更会隐式提交，中断后请保持停写，检查进度再重试。升级完成后启动时选 `N`。
 
 ## 测试与排查
 
@@ -273,7 +304,7 @@ SET @topic=1, @src=0, @q='', @d1='2023-01-01', @d2='2025-12-31', @clock='申请'
 .\.venv\Scripts\python.exe -m tests.verify
 ```
 
-[数据库专项测试](tests/verify_integrity.py)检查表、视图、约束和统计口径。[综合测试](tests/verify.py)覆盖查询、网页、详情及核验流程。MySQL 8.0.46 下的[验收记录](docs/validation.txt)分别为 77 项和 120 项通过。
+[数据库专项测试](tests/verify_integrity.py)检查表、视图、约束和统计口径。[综合测试](tests/verify.py)覆盖查询、网页、详情及核验流程。MySQL 8.0.46 下的[验收记录](docs/validation.txt)分别为 100 项和 120 项通过。
 
 | 常见情况 | 先检查什么 |
 | --- | --- |

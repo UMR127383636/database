@@ -13,7 +13,7 @@ from flask import (
     url_for,
 )
 import pymysql
-from db import connect, sql, install, query, read
+from db import connect, sql, install, missing_objects, query, read
 
 ROOT = Path(__file__).resolve().parent
 META = json.loads((ROOT / "schema.json").read_text(encoding="utf8"))
@@ -278,6 +278,9 @@ def detail(kind, wid):
 
 @app.errorhandler(pymysql.MySQLError)
 def conflict(err):
+    if request.endpoint == "review" and err.args[0] == 1644:
+        flash("核验未保存，请检查目标实体及其标识符。")
+        return redirect(url_for("home", n=7))
     if request.method == "POST" and err.args[0] in (
         1062,
         1048,
@@ -311,6 +314,6 @@ if __name__ == "__main__":
             if not read(c, """SELECT 1 FROM information_schema.table_constraints
                     WHERE table_schema=DATABASE() AND table_name='source_record'
                     AND constraint_name='chk_source_evidence' AND enforced='YES'""") or not read(
-                    c, "SHOW COLUMNS FROM v_review LIKE 'verify_method'"):
+                    c, "SHOW COLUMNS FROM v_review LIKE 'verify_method'") or missing_objects(c):
                 raise SystemExit("请先备份原库，按 README 运行 upgrade.py 升级。不要重新初始化。")
         app.run(host="127.0.0.1", port=8080, debug=False)
