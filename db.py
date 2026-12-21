@@ -7,6 +7,7 @@ import pymysql
 from pymysql.cursors import DictCursor
 
 ROOT = Path(__file__).resolve().parent
+MAX_INT = 2147483647
 
 
 def connect(init=False):
@@ -92,19 +93,31 @@ def query_result(c, n):
     return rows
 
 
+def valid_date(value):
+    try:
+        parsed = date.fromisoformat(value)
+    except ValueError:
+        return False
+    return parsed.year >= 1000 and parsed.isoformat() == value
+
+
 def query(c, n, a):
     d1, d2 = a.get("d1", ""), a.get("d2", "")
     for d in (d1, d2):
-        if d and date.fromisoformat(d).isoformat() != d:
+        if d and not valid_date(d):
             raise ValueError("日期格式错误")
     if d1 and d2 and d1 > d2:
         raise ValueError("起始日不能晚于结束日")
+    topic = int(a.get("topic") or 0)
+    source = int(a.get("src") or 0)
+    if not (0 <= topic <= MAX_INT and 0 <= source <= MAX_INT):
+        raise ValueError("主题或来源编号超出范围")
     c.execute(
         "SET @q=%s,@topic=%s,@src=%s,@d1=%s,@d2=%s,@clock=%s",
         (
             a.get("q", "").strip(),
-            int(a.get("topic") or 0),
-            int(a.get("src") or 0),
+            topic,
+            source,
             d1,
             d2,
             "公开" if a.get("clock") == "公开" else "申请",

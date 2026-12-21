@@ -1,6 +1,27 @@
 """在原始演示数据上执行。约束测试中的 DML 均回滚。"""
 
+from html.parser import HTMLParser
 from app import *
+
+
+class AddForm(HTMLParser):
+    """按浏览器实际收到的 HTML 提取 /add 的字段及限制。"""
+    def __init__(self, html):
+        super().__init__()
+        self.fields = {}
+        self.active = False
+        self.feed(html)
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "form":
+            self.active = attrs.get("action") == "/add" and attrs.get("method") == "post"
+        if self.active and tag in ("input", "select") and attrs.get("type") != "hidden":
+            self.fields[attrs["name"]] = attrs
+
+    def handle_endtag(self, tag):
+        if tag == "form":
+            self.active = False
 
 if "DB_PASSWORD" not in os.environ:
     os.environ["DB_PASSWORD"] = getpass.getpass("MySQL password: ")
@@ -137,8 +158,13 @@ with connect() as db, db.cursor() as c:
         == 1,
         "来源网址可追溯",
     )
+    form_columns = {}
     for name, (_, fields, pk, unique, checks, refs) in META.items():
         columns = read(c, f"SHOW FULL COLUMNS FROM {name}")
+        form_columns[name] = [col for col in columns if "auto_increment" not in col["Extra"]
+                              and not (name == "source_record" and col["Field"] in {
+                                  "verify_status", "verify_basis", "verify_method", "paper_id",
+                                  "patent_id", "researcher_id", "institution_id"})]
         ok(
             [(x["Field"], x["Null"], x["Comment"]) for x in columns]
             == [
@@ -251,10 +277,24 @@ for k in ("论文", "专利"):
     ok(cl.get("/detail/" + k + "/1").status_code == 200, k + "详情")
 ok(cl.post("/review").status_code == 403, "拒绝无令牌写请求")
 for tab in META:
-    ok(
-        cl.get("/", query_string={"n": 8, "tab": tab}).status_code == 200,
-        "数据维护表单 " + tab,
-    )
+    resp = cl.get("/", query_string={"n": 8, "tab": tab})
+    ok(resp.status_code == 200, "数据维护表单 " + tab)
+    fields = AddForm(resp.text).fields
+    cols = form_columns[tab]
+    ok(list(fields) == [col["Field"] for col in cols]
+       and all(("required" in fields[col["Field"]]) == (col["Null"] == "NO")
+               for col in cols)
+       and all(fields[col["Field"]].get("maxlength") == col["Type"][8:-1]
+               for col in cols if col["Type"].startswith("varchar("))
+       and all(fields[col["Field"]].get("max") == "2147483647"
+               for col in cols if col["Type"].startswith("int")),
+       tab + " 网页可写列、必填项与长度范围符合 MySQL")
+ok(cl.get("/static/review.js").status_code == 200 and "/static/review.js" in cl.get("/?n=7").text,
+   "来源核验页加载联动脚本")
+trend = cl.get("/", query_string=dict(n=2, topic=1, src=2, q="跨模态", clock="公开", d1="2025-01-01"))
+ok("2025</td>" in trend.text and "1 条记录" in trend.text and "2024</td>" not in trend.text,
+   "Q2 页面按主题、来源、标题、日期和公开口径返回结果")
+ok("请检查日期" in cl.get("/?n=2&topic=2147483648").text, "Q2 拦截超出存储过程范围的主题编号")
 ok("仅保留原始机构名" in cl.get("/?n=6").text, "质量提示区分原始署名与规范署名")
 ok(
     "北辰大" in cl.get("/detail/论文/4").text
@@ -267,6 +307,14 @@ ok(
 )
 with cl.session_transaction() as state:
     token = state["token"]
+for tab, fields, expected in [
+    ("paper", dict(paper_title="   ", publish_date="2025-01-01"), "请填写论文标题"),
+    ("paper", dict(paper_title="标题", publish_date="2025-02-29"), "请检查发表日期"),
+    ("institution", dict(inst_name="大"*256), "最多允许 255 个字符"),
+    ("paper_topic", dict(paper_id="2147483648",topic_id="1"), "须为 1 到 2147483647 的整数"),
+]:
+    resp = cl.post("/add", data=dict(token=token, tab=tab, **fields), follow_redirects=True)
+    ok(expected in resp.text, tab + " 表单后端拦截 " + expected)
 ok(
     cl.post(
         "/review", data=dict(token=token, id="bad", target="1", basis="样例")

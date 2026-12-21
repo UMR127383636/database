@@ -13,10 +13,27 @@ from flask import (
     url_for,
 )
 import pymysql
-from db import connect, sql, install, missing_objects, query, read
+from db import MAX_INT, connect, install, missing_objects, query, read, valid_date
 
 ROOT = Path(__file__).resolve().parent
 META = json.loads((ROOT / "schema.json").read_text(encoding="utf8"))
+REVIEW_FIELDS = {"verify_status", "verify_basis", "verify_method", "paper_id",
+                 "patent_id", "researcher_id", "institution_id"}
+
+
+def add_fields(tab):
+    """模板和 /add 共用可写字段。单列自增主键、核验信息由系统填写。"""
+    _, fields, primary, *_ = META[tab]
+    for name, sql_type, required, label in fields:
+        if name == primary or (tab == "source_record" and name in REVIEW_FIELDS):
+            continue
+        size = re.fullmatch(r"VARCHAR\((\d+)\)", sql_type)
+        yield dict(name=name, label=label, required=required == "必填",
+                   type={"DATE": "date", "INT": "number"}.get(sql_type, "text"),
+                   maxlength=int(size[1]) if size else None)
+
+
+ADD_FIELDS = {tab: list(add_fields(tab)) for tab in META}
 app = Flask(__name__)
 app.secret_key = secrets.token_bytes(32)
 app.config.update(
@@ -140,6 +157,9 @@ def home():
             titles=titles,
             notes=notes,
             meta=META,
+            add_fields=ADD_FIELDS[tab],
+            object_types=entities.keys(),
+            max_int=MAX_INT,
             evidence_fields=evidence_fields,
         )
 
@@ -153,12 +173,14 @@ def review():
         basis = f.get("basis", "").strip()
         if (
             not rid
-            or rid < 1
+            or not 1 <= rid <= MAX_INT
             or target is None
-            or not 0 <= target <= 2147483647
-            or not 1 <= len(basis) <= 500
+            or not 0 <= target <= MAX_INT
         ):
             abort(400)
+        if not 1 <= len(basis) <= 500:
+            flash("请填写核验依据或未匹配原因，最多 500 个字符。")
+            return redirect(url_for("home", n=7))
         r = read(
             c,
             """SELECT object_type,verify_status,original_name FROM source_record
@@ -196,35 +218,34 @@ def add():
     tab = request.form.get("tab")
     if tab not in META:
         abort(400)
-    data = {
-        k: request.form.get(k, "").strip() or None
-        for k, *_ in META[tab][1]
-        if k not in ["source_locator"] and not (k == META[tab][2] and "," not in k)
-    }
-    if tab == "source_record":
-        data.update(
-            verify_status="待核验",
-            paper_id=None,
-            patent_id=None,
-            institution_id=None,
-            researcher_id=None,
-            verify_basis=None,
-            verify_method=None,
-        )
-    for k, typ, req, _ in META[tab][1]:
-        value = data.get(k)
+    data = {}
+    for field in ADD_FIELDS[tab]:
+        k, label = field["name"], field["label"]
+        value = request.form.get(k, "").strip() or None
+        data[k] = value
         if value is None:
+            if field["required"]:
+                flash(f"请填写{label}。")
+                return redirect(url_for("home", n=8, tab=tab))
             continue
-        if typ == "INT" and (
+        if field["maxlength"] and len(value) > field["maxlength"]:
+            flash(f"{label}最多允许 {field['maxlength']} 个字符。")
+            return redirect(url_for("home", n=8, tab=tab))
+        if field["type"] == "date" and not valid_date(value):
+            flash(f"请检查{label}，日期格式为 YYYY-MM-DD。")
+            return redirect(url_for("home", n=8, tab=tab))
+        if field["type"] == "number" and (
             not value.isascii()
             or not value.isdecimal()
             or len(value) > 10
-            or int(value) < 1
+            or not 1 <= int(value) <= MAX_INT
         ):
-            flash("编号、作者位次和词频必须为正整数")
+            flash(f"{label}须为 1 到 {MAX_INT} 的整数。")
             return redirect(url_for("home", n=8, tab=tab))
         if k == "object_type" and value not in entities:
             abort(400)
+    if tab == "source_record":
+        data["verify_status"] = "待核验"
     with connect() as db, db.cursor() as c:
         c.execute(
             f"INSERT INTO {tab} ({','.join(data)}) VALUES ({','.join(['%s']*len(data))})",

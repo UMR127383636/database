@@ -73,8 +73,9 @@ py -3 -m venv .venv
 | [database.sql](database.sql) | 正式 SQL 的统一入口。`01_schema.sql` 定义表和约束，`03_views.sql` 定义视图，`04_trigger.sql` 和 `05_trend.sql` 定义核验触发器与年度趋势存储过程，`Q1.sql` 至 `Q6.sql` 定义查询。这些名称都是文件内的段名。 |
 | [db.py](db.py) | `connect()` 连接 MySQL，`install()` 检查是否已建库，`sql()` 按段读取 SQL，`query()` 校验日期并执行查询。 |
 | [app.py](app.py) | `/` 显示查询与维护页面，`/detail/<kind>/<wid>` 查看成果详情，`/add` 新增记录，`/review` 调用 `check_evidence()` 检查核验信息并保存结果。 |
-| [schema.json](schema.json) | 告诉维护页面每张表有哪些字段、类型、必填项和中文名称。实际数据库约束由 SQL 定义。 |
+| [schema.json](schema.json) | 告诉维护页面每张表有哪些字段、类型、必填项和中文名称。网页和 `/add` 共用可写字段列表。自增主键由数据库生成，核验结果由 `/review` 写入。 |
 | [templates/base.html](templates/base.html) · [index.html](templates/index.html) · [detail.html](templates/detail.html) | 分别提供公共导航、查询与录入页面、单条成果详情。这里的 `templates/index.html` 由 Flask 渲染。 |
+| [static/review.js](static/review.js) | 选择“保留未匹配”时只提交原因，选择多字段比对或原始资料核对时要求填写两项信息。 |
 | [static/style.css](static/style.css) | 设置导航、表格、核验表单和年度趋势图的样式。 |
 | [start.bat](start.bat) · [requirements.txt](requirements.txt) | 准备 Windows 运行环境，安装 Flask、PyMySQL 等依赖并启动程序。 |
 | [upgrade.py](upgrade.py) · [tests/](tests/) · [docs/](docs/) | 分别用于升级旧库、提供模拟数据和测试、记录设计依据与验收结果。 |
@@ -181,7 +182,9 @@ FOREIGN KEY (researcher_id) REFERENCES researcher (researcher_id)
 | 多字段比对 | 两项不同的文字依据，例如署名机构和发表论文的核对结果 | 检查两项文本是否有效、互不重复，拦截仅填写姓名或「同名」等情况。由操作者核实事实。 |
 | 原始资料核对 | 原始资料出处和人工核对结果 | 检查两项文本是否符合填写规则，资料内容由操作者确认。 |
 
-当前核验逻辑位于 [app.py](app.py) 的 `check_evidence()`。后两种方式使用自由文本，不逐项查询所填的机构和论文是否与目标匹配。表单通过只说明输入符合规则，身份判断仍由核验人负责。直接执行 SQL 导入时也要自行核对证据。
+选择“保留未匹配”时，页面会清空并禁用匹配方式和第二项信息，只需填写原因。选择多字段比对或原始资料核对时，两项内容合计最多 499 个字符，系统另加一个分隔符。
+
+网页核验逻辑位于 [app.py](app.py) 的 `check_evidence()`。后两种方式使用自由文本，不逐项查询所填的机构和论文是否与目标匹配。表单通过只说明输入符合规则，身份判断仍由核验人负责。直接执行 SQL 导入时也要自行核对证据。
 
 | 页面状态 | 数据库中的含义 | 后续处理 |
 | --- | --- | --- |
@@ -304,7 +307,7 @@ CALL get_topic_trend(1, 0, '', '2023-01-01', '2025-12-31', '公开');
 .\.venv\Scripts\python.exe -m tests.verify
 ```
 
-[数据库专项测试](tests/verify_integrity.py)检查表、视图、约束和统计口径。[综合测试](tests/verify.py)覆盖查询、网页、详情及核验流程。MySQL 8.0.46 下的[验收记录](docs/validation.txt)分别为 100 项和 120 项通过。
+[数据库专项测试](tests/verify_integrity.py)检查表、视图、约束和统计口径。[综合测试](tests/verify.py)覆盖查询、网页、详情及核验流程。MySQL 8.0.46 下的[验收记录](docs/validation.txt)分别为 100 项和 147 项通过。
 
 | 常见情况 | 先检查什么 |
 | --- | --- |
