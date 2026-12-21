@@ -123,6 +123,18 @@ def query(c, n, a):
             "公开" if a.get("clock") == "公开" else "申请",
         ),
     )
+    if n == 1:
+        filters = [int(a.get(key) or 0) for key in ("person", "org", "kw")]
+        if any(value < 0 or value > MAX_INT for value in filters):
+            raise ValueError("人员、机构或关键词编号超出范围")
+        c.execute(
+            "SET @kind=%s,@code=%s,@person=%s,@org=%s,@kw=%s",
+            (
+                a.get("kind", ""),
+                a.get("code", "").strip(),
+                *filters,
+            ),
+        )
     return query_result(c, n)
 
 

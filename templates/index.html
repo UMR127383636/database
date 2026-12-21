@@ -10,9 +10,24 @@
 <label>数据来源<select name="src"><option value="0">全部来源</option>{% for s in sources %}<option value="{{s.source_id}}" {{'selected' if a.get('src')==s.source_id|string}}>{{s.data_source_name}}</option>{% endfor %}</select></label>
 {% for k,l in [('d1','起始日'),('d2','截止日')] %}<label>{{l}}<input type="date" min="1000-01-01" max="9999-12-31" name="{{k}}" value="{{a.get(k,'')}}"></label>{% endfor %}
 {% if n!=3 %}<label>专利日期<select name="clock"><option>申请</option><option {{'selected' if a.get('clock')=='公开'}}>公开</option></select></label>{% endif %}
-<button>查询</button><a href="/?n={{n}}">重置</a></form>
+{% if n==1 %}
+<label>成果类型<select name="kind"><option value="">全部类型</option>{% for item in ['论文','专利'] %}<option {{'selected' if a.get('kind')==item}}>{{item}}</option>{% endfor %}</select></label>
+<label>DOI / 申请号<input name="code" value="{{a.get('code','')}}" placeholder="输入标识片段"></label>
+{% for key,label in [('person','参与人员'),('org','署名或申请机构'),('kw','关键词')] %}
+<label>{{label}}<select name="{{key}}"><option value="">不限</option>{% for x in choices[key] %}<option value="{{x.id}}" {{'selected' if a.get(key)==x.id|string}}>{{x.label}} #{{x.id}} {{x.code or ''}}</option>{% endfor %}</select></label>
+{% endfor %}
+{% elif n==5 %}
+<label>收录范围<select name="scope">{% for value,label in [('','全部成果'),('multi','多来源'),('single','单一来源')] %}<option value="{{value}}" {{'selected' if a.get('scope')==value}}>{{label}}</option>{% endfor %}</select></label>
+{% endif %}
+<div class="actions"><button>查询</button><a href="/?n={{n}}">重置</a></div></form>
 <details><summary>查看各来源覆盖范围</summary>{% for s in sources %}<p>{{s.data_source_name}}　{{s.coverage_scope or '范围未注明'}}　{{s.coverage_year or '年份未注明'}}　{{s.coverage_doc_type or '类型未注明'}}　{{s.coverage_region or '地区未注明'}}</p>{% endfor %}</details>
+{% elif n==6 %}
+<div class="links"><a href="/?n=6">全部 {{counts.values()|sum}}</a>{% for issue,total in counts.items() %}<a class="{{'active' if a.get('issue')==issue}}" href="{{url_for('home',n=6,issue=issue)}}">{{issue}} {{total}}</a>{% endfor %}</div>
+{% elif n==7 %}
+<div class="links"><a href="/?n=7">全部来源</a>{% for state in ['待核验','已核验未匹配','已匹配'] %}<a class="{{'active' if a.get('state')==state}}" href="{{url_for('home',n=7,state=state)}}">{{state}}</a>{% endfor %}<a href="/?n=6">返回质量检查 →</a></div>
 {% elif n==8 %}
+<div class="links"><a class="active" href="/paper/new">＋ 联合录入论文</a><a href="/?n=8&tab=researcher">研究人员</a><a href="/?n=8&tab=institution">机构</a><a href="/?n=8&tab=source_record">来源记录</a></div>
+<h4>按表维护</h4>
 <form><input type="hidden" name="n" value="8"><select name="tab">{% for k,m in meta.items() %}<option value="{{k}}" {{'selected' if k==tab}}>{{m[0]}} · {{k}}</option>{% endfor %}</select><button>查看表</button></form>
 <details><summary>新增{{meta[tab][0]}}</summary>
 <form method="post" action="{{url_for('add')}}"><input type="hidden" name="token" value="{{session.token}}"><input type="hidden" name="tab" value="{{tab}}">
@@ -33,8 +48,14 @@
 {% if n==2 and rows %}
 <section class="plot"><strong>年度成果量</strong>　<span>● 论文</span>　<i>● 专利</i>
 {% set mx=[rows|map(attribute='论文数')|max,rows|map(attribute='专利数')|max]|max %}
-{% for r in rows %}<div class="year"><b>{{r.年份}}</b><div>{% for k in ['论文数','专利数'] %}<div class="bar"><div style="width:{{r[k]*90/mx}}%"></div>{{r[k]}}</div>{% endfor %}</div></div>{% endfor %}</section>
+<p>点击年份查看成果。仅当筛选区间覆盖连续两个完整自然年且上年有记录时计算同比。</p>
+{% for r in rows %}<div class="year"><b><a href="{{url_for('home',n=1,q=a.get('q'),topic=a.get('topic'),src=a.get('src'),clock=a.get('clock'),d1=[a.get('d1') or '',r.年份|string~'-01-01']|max,d2=[a.get('d2') or '9999-12-31',r.年份|string~'-12-31']|min)}}">{{r.年份}}</a></b><div>{% for k in ['论文数','专利数'] %}<div class="bar"><div style="width:{{r[k]*90/mx}}%"></div>{{r[k]}}</div>{% endfor %}</div></div>{% endfor %}</section>
 {% endif %}
+{% if n in [4,5] and groups %}
+{% include 'analysis.html' %}
+{% elif not rows or (n==5 and not groups) %}
+<aside class="empty"><strong>{{'当前没有相应的检查项' if n==6 else '暂无符合条件的记录'}}</strong><p>可重置筛选条件或前往 <a href="/?n=8">数据维护</a> 录入资料。</p></aside>
+{% else %}
 <h4>查询结果 <span class="result-count">{{rows|length}} 条记录</span></h4>
 {% if n==7 %}
 {% for r in rows %}<section class="record"><b>#{{r.source_locator}}　{{r.object_type}} · {{r.original_name or '未命名'}}</b>　<em>{{r.match_state}}</em>
@@ -54,7 +75,20 @@
 {% else %}{{r.verify_method}} · {{'对应编号 #'~r.target_id if r.target_id else '未匹配'}}　{{r.verify_basis}}{% endif %}</section>{% endfor %}
 <script src="{{url_for('static', filename='review.js')}}" defer></script>
 {% elif rows %}
-<section><table><tr>{% for k in rows[0] %}<th>{{k}}</th>{% endfor %}</tr>
-{% for row in rows %}<tr>{% for k,v in row.items() %}<td>{% if k in ['成果名称','相关成果'] %}<a href="{{url_for('detail',kind=row.get('类别', '论文' if row.get('合作类型')=='共同发文' else '专利'),wid=row.get('编号',row.get('成果编号')))}}">{{v}}</a>{% elif k=='类别' %}<em class="{{'pat' if v=='专利'}}">{{v}}</em>{% else %}{{v if v!=none else '—'}}{% endif %}</td>{% endfor %}</tr>{% endfor %}</table></section>
-{% else %}<aside class="empty"><strong>暂无符合条件的记录</strong><p>如果数据库尚未录入数据，请先导入数据或使用数据维护；也可以更改筛选条件。</p></aside>{% endif %}
+<section><table><tr>{% for k in rows[0] %}<th>{{k}}</th>{% endfor %}{% if n==6 or (n==8 and tab in ['paper','patent']) %}<th>操作</th>{% endif %}</tr>
+{% for row in rows %}<tr>{% for k,v in row.items() %}<td>{% if k in ['成果名称','相关成果'] %}<a href="{{url_for('detail',kind=row.get('类别', '论文' if row.get('合作类型')=='共同发文' else '专利'),wid=row.get('编号',row.get('成果编号')))}}">{{v}}</a>{% elif n==3 and k=='研究人员' %}<a href="{{url_for('home',n=1,person=row.人员编号,kind='论文',**filters)}}">{{v}} · 查看论文</a>
+{% elif k=='类别' %}<em class="{{'pat' if v=='专利'}}">{{v}}</em>{% else %}{{v if v!=none else '—'}}{% endif %}</td>{% endfor %}
+{% if n==6 %}
+<td>
+{% if row.问题 in ['待核验','已核验未匹配'] %}<a href="{{url_for('home',n=7,rid=row.编号)}}">前往核验 #{{row.编号}}</a>
+{% elif row.问题=='疑似重复机构' %}<a href="/?n=8&tab=institution">查看机构表</a>
+{% elif row.问题=='疑似重复论文' %}{% for pid in [row.编号,row.对照编号] %}<a href="{{url_for('detail',kind='论文',wid=pid)}}">对比论文 #{{pid}}</a>{% endfor %}
+{% elif row.问题=='缺少署名机构' %}<a href="/?n=8&tab=paper_affiliation">补录署名机构</a>
+{% else %}{% set kind=row.说明 if row.问题=='成果无来源' else row.问题[:2] %}
+<a href="{{url_for('detail',kind=kind,wid=row.编号)}}">查看{{kind}}与修改</a>
+{% endif %}</td>
+{% elif n==8 and tab in ['paper','patent'] %}<td><a href="{{url_for('manage',kind='论文' if tab=='paper' else '专利',wid=row[tab~'_id'])}}">修改信息</a></td>{% endif %}
+</tr>{% endfor %}</table></section>
+{% endif %}
+{% endif %}
 {% endblock %}

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block body %}
+<a href="{{url_for('detail',kind=kind,wid=wid)}}">← 返回详情</a>
+<h1>修改{{kind}} #{{wid}}</h1>
+<form method="post" class="editor">
+<input type="hidden" name="token" value="{{session.token}}"><input type="hidden" name="version" value="{{version}}">
+{% for k,typ,req,desc in fields %}
+<label class="{{'full' if typ=='TEXT' or 'title' in k}}">{{desc}}{{' *' if req=='必填'}}
+{% if typ=='TEXT' %}<textarea name="{{k}}">{{row[k] or ''}}</textarea>
+{% else %}<input type="{{'date' if typ=='DATE' else 'text'}}" name="{{k}}" value="{{row[k] or ''}}" {{'required' if req=='必填'}}>{% endif %}</label>
+{% endfor %}
+<div class="full"><button name="action" value="save">保存修改</button></div>
+</form>
+<details><summary>删除未被引用的{{kind}}</summary>
+<p>删除后无法恢复。已有作者、主题或来源等引用的成果会被外键保护。</p>
+<form method="post"><input type="hidden" name="token" value="{{session.token}}"><input type="hidden" name="version" value="{{version}}">
+<label>输入「{{kind}}{{wid}}」确认<input name="confirm" required autocomplete="off"></label>
+<button class="danger" name="action" value="delete">确认删除</button></form></details>
+{% endblock %}

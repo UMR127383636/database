@@ -40,3 +40,29 @@ h4{font-size:15px;margin:22px 0 8px}.result-count{font-weight:400;font-size:12px
 @media(max-width:680px){.layout{display:block}.sidebar{padding:12px}.brand{padding:0 8px 10px}.sidebar nav{display:flex;overflow:auto;gap:4px}.sidebar nav a{white-space:nowrap;flex:0 0 auto;padding:7px 9px}.sidebar nav a.on{box-shadow:inset 0 -2px #55d1c4}.workspace header{padding:10px 14px}.workspace header strong{font-size:14px}.workspace header span{font-size:10px}main{padding:17px 12px 50px}.stats{gap:7px;margin-bottom:18px}.stats span{padding:9px 10px}.stats b{font-size:21px}.page-heading h1{font-size:22px}.filter input,.filter select{min-width:126px;max-width:100%}.filter input[name=q]{width:auto}form{padding:12px;gap:9px}.brand-mark{height:32px;width:32px}.brand{font-size:18px}}
 
 .record label[hidden]{display:none}
+.sidebar nav small{color:#96b2c6;font-size:11px;letter-spacing:2px;padding:15px 11px 2px}
+.workspace header span{color:#17726d;font-weight:600}
+.links{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 18px}
+.links a,button.secondary{color:#125e61;border:1px solid #c5dadd;background:#fff;padding:7px 13px;border-radius:6px;font-size:13px}
+.links a.active,.links a:hover,button.secondary:hover{color:white;background:var(--accent);text-decoration:none}
+a:focus-visible,summary:focus-visible{outline:2px solid var(--accent)}
+.filter{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
+.filter input,.filter select,.filter input[name=q],.editor input,.editor select,textarea{width:100%;min-width:0;max-width:100%}
+.filter a{text-align:center}
+label,fieldset,.editor>div{min-width:0;max-width:100%}
+.editor,fieldset{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end}
+fieldset{width:100%;margin:0;border:1px solid var(--line);border-radius:8px;padding:18px}
+fieldset+fieldset{margin-top:14px}legend{font-weight:bold;color:#166c68;padding:0 8px}
+.editor label{flex:1 1 190px;font-size:13px}
+.editor .full{flex-basis:100%}
+textarea{display:block;min-height:90px;border:1px solid #cad7e2;border-radius:6px;resize:vertical;font:inherit;padding:10px}
+.checks{display:flex;flex-wrap:wrap;gap:10px;margin-top:9px}
+.checks label{flex:none;display:flex;align-items:center;gap:5px;background:#edf4f7;border-radius:5px;padding:6px 10px}
+.checks input{margin:0;width:16px;height:16px;accent-color:var(--accent)}
+button.danger{background:#9a3838}button:disabled{opacity:.5;cursor:default}
+td{white-space:normal;min-width:65px;max-width:420px;overflow-wrap:anywhere}
+td a{min-width:85px}td details{margin:0;min-width:220px}
+td summary{color:var(--accent)}td details a,.edge{padding:9px 0;border-top:1px solid var(--line);margin-top:6px}
+.record select{max-width:min(100%,480px)}.record form{padding:12px}.record input{flex:1 1 200px}
+@media(max-width:680px){.sidebar nav small{display:none}.filter{grid-template-columns:repeat(2,minmax(0,1fr))}.workspace header span{max-width:115px}fieldset{padding:12px}.record button{width:100%}td{padding:10px}.sidebar nav{display:grid;grid-template-columns:repeat(3,1fr)}.sidebar nav a{font-size:12px;gap:4px;padding:6px 2px}.qnum{min-width:23px;padding:2px}.editor{gap:10px}}
+em{white-space:nowrap}.actions{display:flex;gap:7px;align-items:center}.actions button{flex:1}.actions a{padding:6px}

@@ -14,6 +14,8 @@ from flask import (
 )
 import pymysql
 from db import MAX_INT, connect, install, missing_objects, query, read, valid_date
+from collections import Counter
+from workflows import register_workflows, choices_for, grouped
 
 ROOT = Path(__file__).resolve().parent
 META = json.loads((ROOT / "schema.json").read_text(encoding="utf8"))
@@ -46,13 +48,13 @@ titles = [
     "年度趋势",
     "研究人员",
     "机构合作",
-    "跨源关联",
+    "跨源对比",
     "质量检查",
     "来源核验",
     "数据维护",
 ]
 notes = [
-    "按规范成果计数。点击标题查看作者、署名机构、关键词及原始记录。",
+    "按成果编号去重。点击题名查看署名、技术主题与原始出处。",
     "论文按发表年统计。专利按所选日期统计，公开口径排除公开日期未知的记录。仅列有成果的年份。",
     "每人在同一篇论文中只计一次。机构取自该论文的实际署名。",
     "按成果列出无序机构对。同一机构的多名作者不会重复计数。",
@@ -103,6 +105,10 @@ def check_evidence(c, kind, target, method, basis, detail, original_name):
     return None
 
 
+app.jinja_env.globals.update(titles=titles)
+register_workflows(app, META)
+
+
 @app.before_request
 def protect():
     if request.method == "POST" and (
@@ -127,17 +133,45 @@ def home():
             "SELECT (SELECT COUNT(DISTINCT wid) FROM v_source WHERE kind='论文') 已溯源论文,(SELECT COUNT(DISTINCT wid) FROM v_source WHERE kind='专利') 已溯源专利,(SELECT COUNT(*) FROM researcher) 人员,(SELECT COUNT(*) FROM institution) 机构,(SELECT COUNT(*) FROM source_record WHERE verify_status='待核验') 待核验",
         )[0]
         choices = {}
+        groups = []
+        if n == 1:
+            choices = choices_for(c)
         if n <= 6:
             try:
                 rows = query(c, n, {} if n == 6 else a)
             except ValueError:
                 flash("请检查日期范围与筛选参数")
                 rows = []
+            if n in (4, 5):
+                groups = grouped(n, rows, a.get("scope"))
+            if n == 2:
+                previous = {}
+                for item in rows:
+                    year = item["年份"]
+                    total = int(item["论文数"] + item["专利数"])
+                    item["合计"] = total
+                    last = previous.get(year - 1)
+                    complete = (not a.get("d1") or a["d1"] <= f"{year-1}-01-01") and (
+                        not a.get("d2") or a["d2"] >= f"{year}-12-31"
+                    )
+                    item["合计同比"] = (
+                        f"{(total / last - 1) * 100:+.1f}%"
+                        if last and complete
+                        else "—"
+                    )
+                    previous[year] = total
+            counts = Counter(r["问题"] for r in rows) if n == 6 else {}
+            if n == 6 and a.get("issue"):
+                rows = [r for r in rows if r["问题"] == a["issue"]]
         elif n == 7:
             rows = read(
                 c,
                 "SELECT * FROM v_review ORDER BY target_id IS NULL DESC,source_locator DESC",
             )
+            if a.get("rid"):
+                rows = [r for r in rows if str(r["source_locator"]) == a["rid"]]
+            elif a.get("state"):
+                rows = [r for r in rows if r["match_state"] == a["state"]]
             for kind, (t, name, code) in entities.items():
                 choices[kind] = read(
                     c, f"SELECT {t}_id id,{name} label,{code} code FROM {t} ORDER BY 1"
@@ -153,6 +187,11 @@ def home():
             sources=sources,
             stats=stats,
             choices=choices,
+            groups=groups,
+            counts=counts if n == 6 else {},
+            filters={
+                k: a[k] for k in ("q", "topic", "src", "d1", "d2", "clock") if a.get(k)
+            },
             rows=rows,
             titles=titles,
             notes=notes,
@@ -293,7 +332,11 @@ def detail(kind, wid):
                 (wid,),
             )
         return render_template(
-            "detail.html", info=info, title=main[0][entities[kind][1]]
+            "detail.html",
+            kind=kind,
+            wid=wid,
+            info=info,
+            title=main[0][entities[kind][1]],
         )
 
 

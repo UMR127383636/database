@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% macro listing(key, selected) %}
+  {% for x in options[key] %}<option value="{{x.id}}" {{'selected' if selected==x.id|string}}>{{x.label}} #{{x.id}} {{x.code or ''}}</option>{% endfor %}
+{% endmacro %}
+{% macro checks(key, name) %}
+<div class="checks">{% for x in options[key] %}
+<label><input type="checkbox" name="{{name}}" value="{{x.id}}" {{'checked' if x.id|string in f.getlist(name)}}>{{x.label}} #{{x.id}}</label>
+{% else %}暂无选项{% endfor %}</div>
+{% endmacro %}
+{% macro author(i,v) %}
+<fieldset class="author">
+<legend>第 <b>{{i}}</b> 作者</legend>
+<label>人员 *<select required name="author"><option value="">请选择人员</option>{{listing('person',v)}}</select></label>
+<label>原文署名 *<input required maxlength="100" name="signature_{{i}}" value="{{f.get('signature_'~i,'')}}"></label>
+<div class="full">署名机构 · 可多选{{checks('org','org_'~i)}}</div>
+</fieldset>
+{% endmacro %}
+{% block body %}
+<a href="/?n=8">← 数据维护</a>
+<h1>联合录入论文</h1><p>按原文顺序录入作者。所有信息一起保存，任何一步失败都不会留下部分记录。</p>
+{% if not options.person %}<aside class="message">请先在 <a href="/?n=8&tab=researcher">人员表</a> 新增研究人员。</aside>{% endif %}
+<form method="post" class="editor">
+<input type="hidden" name="token" value="{{session.token}}">
+<fieldset><legend>基本信息</legend>
+<label class="full">论文题名 *<input name="title" maxlength="500" value="{{f.get('title','')}}" required></label>
+<label>发表日期 *<input name="day" type="date" value="{{f.get('day','')}}" required></label>
+<label>DOI<input name="doi" maxlength="150" value="{{f.get('doi','')}}"></label>
+<label>发表载体<input name="medium" maxlength="255" value="{{f.get('medium','')}}"></label>
+<label class="full">摘要<textarea name="abstract">{{f.get('abstract','')}}</textarea></label>
+</fieldset>
+<div id="authors" class="full">{% for v in f.getlist('author') or [''] %}{{author(loop.index,v)}}{% endfor %}</div>
+<template id="author-template">{{author(0,'')}}</template>
+<button id="more" type="button" class="secondary">＋ 添加作者</button><button type="button" class="secondary" id="less">移除末位作者</button>
+<fieldset><legend>技术主题与关键词</legend>
+<div class="full">技术主题{{checks('topic','topic')}}</div>
+<div class="full">关键词{{checks('kw','kw')}}</div>
+</fieldset>
+<fieldset><legend>原始来源（选填）</legend>
+<div class="full">原始记录先进入待核验列表。需核对证据后才能与论文关联。</div>
+<label>数据来源<select name="source"><option value="">暂不录入</option>{{listing('source',f.get('source'))}}</select></label>
+<label>源内编号<input name="inner" maxlength="120" value="{{f.get('inner','')}}"></label>
+<label class="full">原始题名<input name="original" maxlength="500" value="{{f.get('original','')}}"></label>
+</fieldset>
+<button {{'disabled' if not options.person}}>保存论文及关联</button>
+</form>
+<script>
+const authors=document.querySelector('#authors'), less=document.querySelector('#less');
+function sync(){less.disabled=authors.childElementCount<=1}
+document.querySelector('#more').onclick=()=>{
+  const copy=document.querySelector('#author-template').content.cloneNode(true);
+  const i=authors.childElementCount+1;
+  copy.querySelector('b').textContent=i;
+  for(const el of copy.querySelectorAll('input')) el.name=el.name.replace(/_0$/, '_'+i);
+  authors.append(copy); sync();
+};
+less.onclick=()=>{if(authors.childElementCount>1) authors.lastElementChild.remove();sync()};
+sync();
+</script>
+{% endblock %}

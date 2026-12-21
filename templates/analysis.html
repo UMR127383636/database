@@ -1,0 +1,19 @@
+{% if n==4 %}
+<h4>共 {{groups|length}} 对合作机构 · {{rows|length}} 项合作记录</h4>
+<section><table><thead><tr><th>合作机构</th><th>共同发文</th><th>共同申请</th><th>合计</th></tr></thead>
+<tbody>{% for g in groups %}
+<tr><td><details><summary>{{g.a}} × {{g.b}}</summary>
+{% for r in g.rows %}<a href="{{url_for('detail',kind='论文' if r.合作类型=='共同发文' else '专利',wid=r.成果编号)}}">{{r.统计日期}} · {{r.合作类型}} · {{r.相关成果}}</a>{% endfor %}
+</details></td><td>{{g.papers}}</td><td>{{g.patents}}</td><td><b>{{g.rows|length}}</b></td></tr>
+{% endfor %}</tbody></table></section>
+{% else %}
+<h4>{{groups|length}} 项成果 · {{groups|map(attribute='rows')|map('length')|sum}} 条关联明细</h4>
+<p>每项成果只列一次。展开题名可核对原始编号与参与角色。来源表示收录该成果，不代表该来源逐一证实所有角色。</p>
+<section><table><thead><tr><th>成果与关联明细</th><th>技术主题</th><th>收录来源</th><th>来源数</th></tr></thead>
+<tbody>{% for g in groups %}
+<tr><td><details><summary><em class="{{'pat' if g.kind=='专利'}}">{{g.kind}} #{{g.wid}}</em> {{g.title}}</summary>
+<a href="{{url_for('detail',kind=g.kind,wid=g.wid)}}">查看成果与原始记录 →</a>
+{% for r in g.rows %}<div class="edge">{{r.主题}} · {{r.关系 or '未录入角色'}} · {{r.人员 or '—'}} {% if r.原署名 %}（{{r.原署名}}）{% endif %} · {{r.机构 or '—'}} · {{r.来源 or '暂无来源'}} {% if r.源记录 %}#{{r.源记录}}{% endif %}</div>{% endfor %}
+</details></td><td>{{g.topics|join('、')}}</td><td>{% for src in g.sources %}<div>{{src}}</div>{% else %}未匹配{% endfor %}</td><td><em>{{g.sources|length}}</em></td></tr>
+{% endfor %}</tbody></table></section>
+{% endif %}

@@ -346,14 +346,25 @@ GROUP BY YEAR(event_day) ORDER BY 年份;
 
 -- Q1 至 Q5 只纳入至少有一条已核验来源的成果。无来源成果保留在 Q6。
 -- @section Q1.sql
+-- @kind 成果类别、@code 标识片段、@person 人员ID、@org 署名或申请机构ID、@kw 关键词ID。各条件独立匹配同一成果。
 USE tech6;
 SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci;
 SET @topic=0,@src=0,@q='',@d1='',@d2='',@clock='申请';
+SET @kind='',@code='',@person=0,@org=0,@kw=0;
 SET SESSION group_concat_max_len = 1048576;
 WITH selected AS (
  SELECT w.*,IF(w.kind='专利' AND @clock='公开',w.disclosed,w.dt) event_day
  FROM v_work w
  WHERE (@q='' OR LOCATE(@q,w.title)>0)
+ AND (COALESCE(@kind,'')='' OR w.kind=@kind)
+ AND (COALESCE(@code,'')='' OR LOCATE(@code,w.code)>0)
+ AND (COALESCE(@person,0)=0 OR EXISTS (
+   SELECT 1 FROM v_edges e WHERE e.kind=w.kind AND e.wid=w.wid AND e.researcher_id=@person))
+ AND (COALESCE(@org,0)=0 OR EXISTS (
+   SELECT 1 FROM v_org o WHERE o.kind=w.kind AND o.wid=w.wid AND o.institution_id=@org))
+ AND (COALESCE(@kw,0)=0
+    OR (w.kind='论文' AND EXISTS (SELECT 1 FROM paper_keyword k WHERE k.paper_id=w.wid AND k.keyword_id=@kw))
+    OR (w.kind='专利' AND EXISTS (SELECT 1 FROM patent_keyword k WHERE k.patent_id=w.wid AND k.keyword_id=@kw)))
  AND (@topic=0 OR EXISTS (SELECT 1 FROM v_topic t WHERE t.kind=w.kind AND t.wid=w.wid AND t.topic_id=@topic))
  AND EXISTS (SELECT 1 FROM v_source s WHERE s.kind=w.kind AND s.wid=w.wid
              AND (@src=0 OR s.source_id=@src))

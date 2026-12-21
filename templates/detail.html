@@ -1,5 +1,7 @@
 {% extends 'base.html' %}{% block body %}
 <a href="/">← 成果检索</a><h1>{{title}}</h1>
+<div class="links"><a href="{{url_for('manage',kind=kind,wid=wid)}}">修改{{kind}}信息</a>
+{% if request.args.get('rid') %}<a href="{{url_for('home',n=7,rid=request.args.rid)}}">核验新来源</a>{% endif %}</div>
 {% for label,items in info.items() %}<h3>{{label}}</h3>{% if items %}<section><table><tr>{% for k in items[0] %}<th>{{k}}</th>{% endfor %}</tr>
 {% for item in items %}<tr>{% for v in item.values() %}<td>{{v if v!=none else '—'}}</td>{% endfor %}</tr>{% endfor %}</table></section>{% else %}暂无记录{% endif %}{% endfor %}
 {% endblock %}

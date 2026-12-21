@@ -4,8 +4,19 @@ input[type=hidden]{display:none!important}
 
 .mode{color:#526978;font-size:13px;margin-bottom:12px}input[type=hidden]{display:none!important}
 
-[hidden]{display:none!important}nav button{background:none;color:#485f72;font-size:15px;padding:5px 10px}nav button.on{border-radius:0;color:#076c70}button:hover{filter:brightness(.88)}button:focus-visible{outline:3px solid #e4a560}th,td{padding:12px}tr td:first-child{font-weight:600}dialog{width:min(960px,90vw);border:none;border-radius:12px;color:inherit}dialog::backdrop{background:#19354766}dialog button{float:right}td button{color:#086a6b;background:none;padding:0;white-space:normal;min-width:160px;text-align:left;height:auto}header small{display:inline;letter-spacing:0}main{max-width:1380px}form{gap:10px}footer{color:#596f7b;margin:30px 0}#topic,#src{max-width:165px}@media(max-width:720px){header small{display:block;float:none}nav{gap:2px}nav button{font-size:13px;padding:5px}.stats{gap:6px}main{width:94%}form{padding:10px}input,select{width:135px}} </style>
-<header><strong>◈　知源</strong>　生成式人工智能成果库 <small>第六组　·　只读演示</small></header>
+[hidden]{display:none!important}nav button{background:none;color:#485f72;font-size:15px;padding:5px 10px}nav button.on{border-radius:0;color:#076c70}button:hover{filter:brightness(.88)}button:focus-visible{outline:3px solid #e4a560}th,td{padding:12px}tr td:first-child{font-weight:600}dialog{width:min(960px,90vw);border:none;border-radius:12px;color:inherit}dialog::backdrop{background:#19354766}dialog button{float:right}td button{color:#086a6b;background:none;padding:0;white-space:normal;min-width:160px;text-align:left;height:auto}header small{display:inline;letter-spacing:0}main{max-width:1380px}form{gap:10px}footer{color:#596f7b;margin:30px 0}#topic,#src{max-width:165px}@media(max-width:720px){header small{display:block;float:none}nav{gap:2px}nav button{font-size:13px;padding:5px}.stats{gap:6px}main{width:94%}form{padding:10px}input,select{width:135px}}
+nav{justify-content:flex-start;gap:16px}
+nav button.on{box-shadow:inset 0 -3px #0d7778}
+td{white-space:normal;min-width:68px;max-width:410px;overflow-wrap:anywhere}
+details section{margin:8px 0}
+label select{max-width:190px}
+summary{font-weight:600;color:#096e73}
+td summary{min-width:200px}
+td details{margin:0}
+.line{padding:8px 0;border-top:1px solid #e1e9ef;margin-top:6px}
+@media(max-width:650px){nav{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}label>*{width:100%!important;max-width:100%!important}}
+</style>
+<header><strong>◈　知源</strong>　生成式人工智能成果库 <small>第六组　·　静态样例 / 未连接 MySQL</small></header>
 <main><div class=stats><span>论文<b>6</b></span><span>专利<b>4</b></span><span>人员<b>5</b></span><span>机构<b>4</b></span><span>数据源<b>3</b></span></div>
 <nav></nav><h1></h1><p id=note></p>
 <form class=filter><label>标题包含<input id=q type=search placeholder=输入关键词></label>
@@ -13,6 +24,12 @@ input[type=hidden]{display:none!important}
 <label>数据来源<select id=src><option value="">全部来源</option></select></label>
 <label>起始日<input type=date id=start></label><label>截止日<input type=date id=end></label>
 <label>专利日期<select id=clock><option>申请</option><option>公开</option></select></label>
+<label class="extra">成果类型<select id="kind"><option value="">全部类型</option><option>论文</option><option>专利</option></select></label>
+<label class="extra">DOI / 申请号<input id="code" placeholder="输入标识片段"></label>
+<label class="extra">参与人员<select id="person"><option value="">不限</option></select></label>
+<label class="extra">署名或申请机构<select id="org"><option value="">不限</option></select></label>
+<label class="extra">关键词<select id="kw"><option value="">不限</option></select></label>
+<label id="scope-label">收录范围<select id="scope"><option value="">全部成果</option><option value="multi">多来源</option><option value="single">单一来源</option></select></label>
 <button>查询</button><button type=reset>重置</button></form>
 <details><summary>查看各来源覆盖范围</summary></details>
 <div id=out aria-live=polite></div><footer>使用 MySQL 样例数据快照，在浏览器内筛选。所有记录均为虚构，录入和核验请使用本地完整版。</footer></main>
@@ -26,11 +43,25 @@ function rows(n,{q='',topic='',src='',start='',end='',clock='申请'}={}){
  const day=r=>r.类别==='专利'&&clock==='公开'?r.公开日:r.发表或申请日
  const w=D[1].filter(r=>r.数据来源&&day(r)&&(!start||day(r)>=start)&&(!end||day(r)<=end)&&r.成果名称.toLowerCase().includes(q.trim().toLowerCase())&&(!topic||list(r.技术主题).includes(topic))&&(!src||list(r.数据来源).includes(src))).sort((a,b)=>day(b).localeCompare(day(a)))
  const keys=new Map(w.map(r=>[key(r),r]))
- if(n==1)return w
+ if(n==1)return w.filter(r=>{
+    const item=D.details[D[1].indexOf(r)], roles=item.关联角色;
+    return (!$('#kind').value||r.类别===$('#kind').value)
+      && (!$('#code').value.trim()||(r.DOI或申请号||'').toLowerCase().includes($('#code').value.trim().toLowerCase()))
+      && (!$('#kw').value||item.关键词.some(k=>k.关键词===$('#kw').value))
+      && (!$('#person').value||roles.some(a=>String(a.人员编号)===$('#person').value))
+      && (!$('#org').value||roles.some(a=>String(a.机构编号)===$('#org').value));
+ })
  if(n==2){
  let years={}
  for(const r of w){let y=day(r).slice(0,4);years[y]??={年份:Number(y),论文数:0,专利数:0};years[y][r.类别+'数']++}
- return Object.values(years)}
+ const result=Object.values(years)
+ for(const row of result){
+  const y=row.年份,prev=years[y-1]
+  row.合计=row.论文数+row.专利数
+  row.合计同比=prev&&(!start||start<=y-1+'-01-01')&&(!end||end>=y+'-12-31')?
+     ((row.合计/prev.合计-1)*100).toFixed(1)+'%':'—'
+ }
+ return result}
  if(n==3){
  let people={}
  for(const a of D.authors)if(keys.has('论文'+a.wid)){
@@ -49,7 +80,38 @@ function detail(i){
  $('dialog div').innerHTML='<h2>'+a.成果名称+'</h2>'+Object.entries(D.details[i]).map(([name,items])=>'<h3>'+name+'</h3>'+table(items)).join('')
  $('dialog').showModal()
 }
+function overview(data){
+ const groups=new Map()
+ for(const r of data){
+   const id=mode===4?JSON.stringify([r.机构甲,r.机构乙]):key(r)
+   if(!groups.has(id))groups.set(id,[])
+   groups.get(id).push(r)
+ }
+ const groupList=[...groups.values()]
+ let result, title
+ if(mode===4){
+   result=groupList.sort((a,b)=>b.length-a.length).map(items=>{
+     const first=items[0],p=items.filter(x=>x.合作类型==='共同发文').length
+     return {合作机构:'<details><summary>'+first.机构甲+' × '+first.机构乙+'</summary>'+items.map(x=>'<div class="line">'+x.统计日期+' · '+x.合作类型+' · '+x.相关成果+'</div>').join('')+'</details>',共同发文:p,共同申请:items.length-p,合计:items.length}
+   })
+   title=result.length+' 对合作机构 · '+data.length+' 项合作记录'
+ }else{
+   let total=0
+   result=groupList.map(items=>{
+     const first=items[0],sources=unique(items.map(x=>x.来源).filter(Boolean)),count=sources.length
+     if(({multi:count>1,single:count===1,none:count===0})[$('#scope').value]===false)return null
+     total+=items.length
+     const work=D[1].findIndex(x=>key(x)===key(first))
+     return {成果与关联明细:'<details><summary>'+first.类别+' #'+first.编号+'　'+first.成果名称+'</summary><button onclick="detail('+work+')">查看原始记录 →</button>'+items.map(x=>'<div class="line">'+[x.主题,x.关系,x.人员,x.原署名,x.机构,x.来源,x.源记录?'#'+x.源记录:''].filter(Boolean).join(' · ')+'</div>').join('')+'</details>',技术主题:unique(items.map(x=>x.主题)).join('、'),收录来源:sources.join('、')||'未匹配',来源数:count}
+   }).filter(Boolean).sort((a,b)=>b.来源数-a.来源数)
+   title=result.length+' 项成果 · '+total+' 条关联明细'
+ }
+ return '<h4>'+title+'</h4>'+table(result)
+}
 function render(){
+ document.querySelectorAll('.extra').forEach(el=>el.hidden=mode!==1)
+ $('#scope-label').hidden=mode!==5
+ $('main>details').hidden=mode===6
  let f=Object.fromEntries(['q','src','topic','start','end','clock'].map(k=>[k,$('#'+k).value]))
  $('form').hidden=mode===6;$('#clock').parentNode.hidden=mode===3
  $('nav').innerHTML=titles.map((t,i)=>'<button class="'+(i+1===mode?'on':'')+'" onclick="mode='+(i+1)+';render()">'+t+'</button>').join('')
@@ -58,8 +120,14 @@ function render(){
  let r=rows(mode,f),plot=''
  if(mode===2&&r.length){let max=Math.max(...r.flatMap(x=>[x.论文数,x.专利数]))
  plot='<section class=plot><span>● 论文</span>　<i>● 专利</i>'+r.map(x=>'<div class=year><b>'+x.年份+'</b><div>'+[x.论文数,x.专利数].map(v=>'<div class=bar><div style="width:'+v*90/max+'%"></div>'+v+'</div>').join('')+'</div></div>').join('')+'</section>'}
- $('#out').innerHTML=plot+'<h4>共 '+r.length+' 条记录</h4>'+table(r,mode===1)
+ $('#out').innerHTML=mode===4||mode===5?overview(r):plot+'<h4>共 '+r.length+' 条记录</h4>'+table(r,mode===1)
 }
+const roles=D.details.flatMap(d=>d.关联角色)
+for(const [id,field,label] of [['person','人员编号','标准姓名'],['org','机构编号','署名或申请机构']]){
+ for(const [value,name] of new Map(roles.filter(x=>x[field]).map(x=>[x[field],x[label]])))
+   $('#'+id).add(new Option(name+' #'+value,value))
+}
+for(const k of unique(D.details.flatMap(d=>d.关键词.map(x=>x.关键词))))$('#kw').add(new Option(k,k))
 for(let t of unique(D[5].map(r=>r.主题)))$('#topic').add(new Option(t,t))
 for(let s of D.sources){$('#src').add(new Option(s.data_source_name,s.data_source_name));$('details').innerHTML+='<p>'+[s.data_source_name,s.coverage_scope,s.coverage_year,s.coverage_doc_type,s.coverage_region].join('　')+'</p>'}
 $('form').onsubmit=e=>{e.preventDefault();render()};$('form').onreset=()=>setTimeout(render,0);$('form').onchange=render;render()
