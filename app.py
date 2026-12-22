@@ -2,6 +2,8 @@
 
 import os, json, secrets, getpass, sys, re, unicodedata
 from pathlib import Path
+from datetime import date
+from decimal import Decimal
 from flask import (
     Flask,
     request,
@@ -105,11 +107,86 @@ def check_evidence(c, kind, target, method, basis, detail, original_name):
 
 @app.before_request
 def protect():
+    if request.path.startswith("/api/"):
+        return authorize_api()
     if request.method == "POST" and (
         not session.get("token") or request.form.get("token") != session["token"]
     ):
         abort(403)
     session.setdefault("token", secrets.token_hex(20))
+
+
+# Pages 只能调用指定的只读查询。令牌保留在服务进程内，和 MySQL 密码相互独立。
+PAGES_ORIGIN = "https://umr127383636.github.io"
+API_TOKEN = os.environ.get("TECH6_API_TOKEN") or secrets.token_urlsafe(24)
+if not API_TOKEN.isascii() or len(API_TOKEN) < 20 or any(x.isspace() for x in API_TOKEN):
+    raise RuntimeError("TECH6_API_TOKEN 应为至少 20 位的随机 ASCII 字符串，不含空格")
+
+
+def authorize_api():
+    origin = request.headers.get("Origin")
+    if origin and origin != PAGES_ORIGIN and origin != request.host_url.rstrip("/"):
+        return {"error": "未授权的网页来源"}, 403
+    if request.method == "OPTIONS":
+        return "", 204
+    if request.method != "GET":
+        return {"error": "接口仅支持查询"}, 405
+    auth = request.headers.get("Authorization", "")
+    if not secrets.compare_digest(auth.encode(), ("Bearer " + API_TOKEN).encode()):
+        return {"error": "访问令牌无效，请重新连接。"}, 401
+
+
+@app.after_request
+def api_headers(response):
+    if request.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+        response.vary.add("Origin")
+        if request.headers.get("Origin") == PAGES_ORIGIN:
+            response.headers["Access-Control-Allow-Origin"] = PAGES_ORIGIN
+            response.headers["Access-Control-Allow-Methods"] = "GET, OPTIONS"
+            response.headers["Access-Control-Allow-Headers"] = "Authorization"
+            if request.headers.get("Access-Control-Request-Private-Network") == "true":
+                response.headers["Access-Control-Allow-Private-Network"] = "true"
+    return response
+
+
+def api_response(data):
+    def convert(value):
+        if isinstance(value, date):
+            return value.isoformat()
+        if isinstance(value, Decimal) and value == int(value):
+            return int(value)
+        return str(value)
+    return app.response_class(json.dumps(data, ensure_ascii=False, default=convert),
+                              mimetype="application/json")
+
+
+def query_context(c):
+    topics = read(c, "SELECT * FROM topic ORDER BY topic_id")
+    sources = read(c, "SELECT * FROM data_source ORDER BY source_id")
+    stats = read(c, """SELECT
+        (SELECT COUNT(DISTINCT wid) FROM v_source WHERE kind='论文') 已溯源论文,
+        (SELECT COUNT(DISTINCT wid) FROM v_source WHERE kind='专利') 已溯源专利,
+        (SELECT COUNT(*) FROM researcher) 人员,
+        (SELECT COUNT(*) FROM institution) 机构,
+        (SELECT COUNT(*) FROM data_source) 数据源,
+        (SELECT COUNT(*) FROM source_record WHERE verify_status='待核验') 待核验""")[0]
+    return topics, sources, stats
+
+
+@app.get("/api/query/<int:n>")
+def api_query(n):
+    if not 1 <= n <= 6:
+        return {"error": "查询编号须为 1 至 6。"}, 404
+    with connect() as db, db.cursor() as c:
+        c.execute("START TRANSACTION READ ONLY")
+        topics, sources, stats = query_context(c)
+        try:
+            results = query(c, n, {} if n == 6 else request.args)
+        except ValueError:
+            return {"error": "请检查日期范围、主题编号和数据源编号。"}, 400
+        return api_response(dict(query=n, topics=topics, sources=sources, stats=stats,
+                                 rows=results, count=len(results)))
 
 
 @app.route("/")
@@ -120,12 +197,7 @@ def home():
     if not 1 <= n <= 8 or tab not in META:
         abort(404)
     with connect() as db, db.cursor() as c:
-        topics = read(c, "SELECT * FROM topic ORDER BY topic_id")
-        sources = read(c, "SELECT * FROM data_source ORDER BY source_id")
-        stats = read(
-            c,
-            "SELECT (SELECT COUNT(DISTINCT wid) FROM v_source WHERE kind='论文') 已溯源论文,(SELECT COUNT(DISTINCT wid) FROM v_source WHERE kind='专利') 已溯源专利,(SELECT COUNT(*) FROM researcher) 人员,(SELECT COUNT(*) FROM institution) 机构,(SELECT COUNT(*) FROM source_record WHERE verify_status='待核验') 待核验",
-        )[0]
+        topics, sources, stats = query_context(c)
         choices = {}
         if n <= 6:
             try:
@@ -256,12 +328,15 @@ def add():
     return redirect(url_for("home", n=8, tab=tab))
 
 
+@app.get("/api/detail/<kind>/<int:wid>", endpoint="api_detail")
 @app.get("/detail/<kind>/<int:wid>")
 def detail(kind, wid):
-    if kind not in ["论文", "专利"]:
+    if kind not in ["论文", "专利"] or not 1 <= wid <= MAX_INT:
         abort(404)
     t = entities[kind][0]
     with connect() as db, db.cursor() as c:
+        if request.endpoint == "api_detail":
+            c.execute("START TRANSACTION READ ONLY")
         main = read(c, f"SELECT * FROM {t} WHERE {t}_id=%s", (wid,)) or abort(404)
         info = {
             "基本信息": [{desc: main[0][k] for k, _, _, desc in META[t][1]}],
@@ -292,6 +367,8 @@ def detail(kind, wid):
                 "SELECT researcher_id 人员编号,raw_name 原始机构名 FROM paper_raw_affiliation WHERE paper_id=%s",
                 (wid,),
             )
+        if request.endpoint == "api_detail":
+            return api_response(dict(title=main[0][entities[kind][1]], info=info))
         return render_template(
             "detail.html", info=info, title=main[0][entities[kind][1]]
         )
@@ -299,6 +376,8 @@ def detail(kind, wid):
 
 @app.errorhandler(pymysql.MySQLError)
 def conflict(err):
+    if request.path.startswith("/api/"):
+        return {"error": "数据库查询失败，请检查 MySQL 连接、表结构及查询权限。"}, 503
     if request.endpoint == "review" and err.args[0] == 1644:
         flash("核验未保存，请检查目标实体及其标识符。")
         return redirect(url_for("home", n=7))
@@ -337,4 +416,6 @@ if __name__ == "__main__":
                     AND constraint_name='chk_source_evidence' AND enforced='YES'""") or not read(
                     c, "SHOW COLUMNS FROM v_review LIKE 'verify_method'") or missing_objects(c):
                 raise SystemExit("请先备份原库，按 README 运行 upgrade.py 升级。不要重新初始化。")
+        if not os.environ.get("TECH6_API_TOKEN"):
+            print("GitHub Pages 本次连接令牌（仅供授权成员使用）", API_TOKEN, flush=True)
         app.run(host="127.0.0.1", port=8080, debug=False)

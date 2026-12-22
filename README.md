@@ -10,7 +10,7 @@
 
 | 想做什么 | 从哪里开始 |
 | --- | --- |
-| 只想看六类查询的界面 | 下载并打开根目录的 [index.html](index.html)。它使用内置模拟快照，无法读写本地 MySQL。 |
+| 使用 GitHub Pages 查询数据 | 开启 Flask 后端后，打开[知源查询页](https://umr127383636.github.io/database/)，在“连接设置”中填写服务地址和访问令牌。 |
 | 想录入数据、核验来源或查看实时查询结果 | 按下方步骤启动本地 Flask 网页。 |
 | 只想运行 SQL | 在 MySQL Workbench 中打开 [database.sql](database.sql)，按下方的「单独运行 SQL」操作。 |
 
@@ -30,6 +30,20 @@
 | 已有旧版 `tech6`，启动时提示缺少核验约束、视图字段、触发器或存储过程 | 先看[数据库升级](#数据库升级)，不要重复建库。 |
 
 > 浏览器访问 Flask 的 **8080** 端口。Flask 默认通过 MySQL 的 **3306** 端口连接数据库。这套教学系统仅供本机使用，请勿直接开放到公网。
+
+### 通过 GitHub Pages 查询 MySQL
+
+1. 更新到当前版本，在有权访问 MySQL 的电脑上启动本项目。已有符合本项目结构的 `tech6` 库时，运行 `start.bat` 选 `N`。请勿在已有库执行初始化或演示数据脚本。
+2. 在同一台电脑上打开[知源查询页](https://umr127383636.github.io/database/)，点击“连接设置”。本机地址为 `http://127.0.0.1:8080`，访问令牌从启动终端复制。浏览器如提示访问本地网络，请核对站点和服务地址。不要把 MySQL 密码填入网页。
+3. 连接后，切换查询、提交筛选或刷新都会重新执行 SQL。未连接时统计显示横线。Q1 至 Q5 仅统计已关联核验来源的成果，Q6 返回质量检查结果。页面不会把记录写入仓库或浏览器持久存储。关闭或刷新网页后需重新连接。
+4. 组员共用后端时，请使用同一个受信任的 HTTPS 服务地址。`127.0.0.1` 指各自的电脑。可通过反向代理仅转发 `/api/` 到本机服务，转发时将 Host 设为 `127.0.0.1:8080` 并保留 Origin 和 Authorization。不要公开维护页面或 MySQL 端口。多进程部署时请在后端环境中统一设置 `TECH6_API_TOKEN`，使用至少 20 位随机可打印 ASCII 字符且不含空格，勿提交到 GitHub。
+
+| 只读请求 | 数据来源 |
+| --- | --- |
+| `GET /api/query/1` 至 `GET /api/query/6` | [database.sql](database.sql) 中的 Q1 至 Q6。返回 rows、count、stats、topics 和 sources。Q1 至 Q5 支持 q、topic、src、d1、d2，涉及专利的查询还支持 clock（申请或公开）。 |
+| `GET /api/detail/论文/编号` 和 `GET /api/detail/专利/编号` | 与本地详情页共用查询，返回 title 和 info。 |
+
+请求使用 `Authorization: Bearer <访问令牌>`。令牌持有人可读取六类查询和详情中的全部内容，包括来源记录，仅限授权成员使用。未指定固定令牌时，每次启动后端自动生成新令牌。GitHub Pages 仅托管 [index.html](index.html)，请通过上述网址打开，直接双击文件不具备该站点的跨域访问权限。
 
 ### PowerShell 启动
 
@@ -305,6 +319,7 @@ CALL get_topic_trend(1, 0, '', '2023-01-01', '2025-12-31', '公开');
 ```powershell
 .\.venv\Scripts\python.exe -m tests.verify_integrity
 .\.venv\Scripts\python.exe -m tests.verify
+.\.venv\Scripts\python.exe -m tests.verify_api
 ```
 
 [数据库专项测试](tests/verify_integrity.py)检查表、视图、约束和统计口径。[综合测试](tests/verify.py)覆盖查询、网页、详情及核验流程。MySQL 8.0.46 下的[验收记录](docs/validation.txt)分别为 100 项和 147 项通过。
@@ -314,4 +329,4 @@ CALL get_topic_trend(1, 0, '', '2023-01-01', '2025-12-31', '公开');
 | 网页能打开，但查询没有结果 | 默认建库为空。先看「数据维护」是否有成果，再看「来源核验」是否已关联，最后清除筛选条件。 |
 | 能查到论文，但 Q5 看不到 | Q5 从主题关联开始。检查该论文是否已关联技术主题。 |
 | 提示 `tech6` 已存在 | 停止重复初始化。当前版直接启动，旧版按升级步骤处理。 |
-| 网页显示的记录和根目录的静态页面不同 | 静态快照不会随着本机数据库更新。实际录入和核验请使用本地 Flask 页面。 |
+| Pages 无法连接 | 确认后端已更新并启动、地址与令牌正确，浏览器允许访问该服务。录入和核验在本地 Flask 页面完成。 |
