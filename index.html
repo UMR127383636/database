@@ -1,66 +1,321 @@
-<!doctype html><html lang=zh-CN><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>知源 · 科技情报查询</title>
-<style>*{box-sizing:border-box}body{margin:0;background:#f4f7fa;color:#18344a;font:14px/1.6 "Microsoft YaHei","Noto Sans CJK SC",sans-serif}header{background:#12344a;color:#e5f1f7;padding:18px 5%}header strong{font-size:21px;color:#fff}small{float:right;margin-top:7px;letter-spacing:2px}main{width:90%;max-width:1480px;margin:26px auto 70px}.stats,nav{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between}.stats span{flex:1;white-space:nowrap;color:#51697b}.stats b{font-size:25px;margin-left:12px;color:#18344a}nav{margin:20px 0 26px;border-bottom:1px solid #d4dee6}a{color:#096e73;text-decoration:none}a:hover{text-decoration:underline}nav a{padding:10px 7px;color:#526978;font-weight:bold;font-size:15px}nav .on{border-bottom:3px solid #107d7c;color:#0a7171}h1{font-size:26px;margin:0}p,details{color:#576d7b;margin:8px 0 16px}summary{cursor:pointer}form,section,aside{background:white;border:1px solid #dee6eb;border-radius:9px;overflow:auto;margin:12px 0}form,aside,.record,.plot{padding:18px}form{display:flex;align-items:end;flex-wrap:wrap;gap:14px}label{font-size:13px;color:#415c6c}input,select,button{font:inherit;font-size:14px;display:block;border-radius:5px;border:1px solid #cddae1;padding:8px 10px;background:white;color:#17354a;margin-top:4px;height:40px;max-width:100%}.filter input{width:150px}button{cursor:pointer;background:#087776;color:white;border:none;padding:8px 23px}form a{padding:8px}table{border-collapse:collapse;width:100%;text-align:left;font-size:14px}th,td{padding:13px 14px;white-space:nowrap;border-bottom:1px solid #ebeff2}th{color:#51697b;background:#e9f0f4;font-weight:500}td a{font-weight:500;display:block;min-width:160px;white-space:normal}tr:hover{background:#f6fafa}em{font:500 13px sans-serif;color:#096e73;background:#dff2ed;padding:4px 8px;border-radius:4px;vertical-align:middle}.pat{color:#82521d;background:#f8ecda}.plot span{color:#27898a}i{font-style:normal;color:#995821}.year,.bar{display:flex;gap:16px;align-items:center;margin:6px}.year>div{flex:1}.bar{gap:8px;font-size:13px}.bar div{height:13px;background:#27898a;border-radius:0 4px 4px 0}.bar+.bar div{background:#e4a560}h4{margin:17px 0 8px}.record{overflow-wrap:anywhere}@media(max-width:750px){small{display:none}nav{gap:5px}nav a{font-size:13px}.stats b{font-size:18px}form{padding:10px;gap:8px}}
-input[type=hidden]{display:none!important}
-
-.mode{color:#526978;font-size:13px;margin-bottom:12px}input[type=hidden]{display:none!important}
-
-[hidden]{display:none!important}nav button{background:none;color:#485f72;font-size:15px;padding:5px 10px}nav button.on{border-radius:0;color:#076c70}button:hover{filter:brightness(.88)}button:focus-visible{outline:3px solid #e4a560}th,td{padding:12px}tr td:first-child{font-weight:600}dialog{width:min(960px,90vw);border:none;border-radius:12px;color:inherit}dialog::backdrop{background:#19354766}dialog button{float:right}td button{color:#086a6b;background:none;padding:0;white-space:normal;min-width:160px;text-align:left;height:auto}header small{display:inline;letter-spacing:0}main{max-width:1380px}form{gap:10px}footer{color:#596f7b;margin:30px 0}#topic,#src{max-width:165px}@media(max-width:720px){header small{display:block;float:none}nav{gap:2px}nav button{font-size:13px;padding:5px}.stats{gap:6px}main{width:94%}form{padding:10px}input,select{width:135px}} </style>
-<header><strong>◈　知源</strong>　生成式人工智能成果库 <small>第六组　·　只读演示</small></header>
-<main><div class=stats><span>论文<b>6</b></span><span>专利<b>4</b></span><span>人员<b>5</b></span><span>机构<b>4</b></span><span>数据源<b>3</b></span></div>
-<nav></nav><h1></h1><p id=note></p>
-<form class=filter><label>标题包含<input id=q type=search placeholder=输入关键词></label>
-<label>技术主题<select id=topic><option value="">全部主题</option></select></label>
-<label>数据来源<select id=src><option value="">全部来源</option></select></label>
-<label>起始日<input type=date id=start></label><label>截止日<input type=date id=end></label>
-<label>专利日期<select id=clock><option>申请</option><option>公开</option></select></label>
-<button>查询</button><button type=reset>重置</button></form>
-<details><summary>查看各来源覆盖范围</summary></details>
-<div id=out aria-live=polite></div><footer>使用 MySQL 样例数据快照，在浏览器内筛选。所有记录均为虚构，录入和核验请使用本地完整版。</footer></main>
-<dialog><button onclick="this.parentNode.close()">关闭</button><div></div></dialog>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>知源 · 生成式人工智能科技情报数据库</title>
+<style>
+:root{--navy:#12344a;--ink:#19364b;--muted:#536b7d;--teal:#066e6a;--line:#d7e2e9}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#f3f6f9;color:var(--ink);font:16px/1.6 "Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif}
+button,input,select{font:inherit;color:inherit}
+button,select,summary{cursor:pointer}
+button,input,select{font-size:14px;min-height:40px;padding:7px 13px;border-radius:6px;border:1px solid #c5d4df;background:white}
+button{font-weight:500}
+button:hover{filter:brightness(.95)}
+button:disabled{cursor:default;opacity:.6}
+:focus-visible{outline:3px solid #df9f3a;outline-offset:2px}
+.accent{background:var(--teal);border-color:var(--teal);color:white;padding-inline:21px}
+.wrap{width:min(92%,1370px);margin:auto}
+header{background:var(--navy);color:#fff}
+header .wrap,.line,.actions,.brand,.metric,.status{display:flex;align-items:center;gap:12px}
+header .wrap,.line{justify-content:space-between}
+header .wrap{min-height:78px;padding:12px 0}
+.brand b{font-size:24px;letter-spacing:2px;white-space:nowrap}
+.brand span{border-left:1px solid #587587;padding-left:18px;margin-left:5px;color:#deebf1}
+.status{font-size:14px;color:#e1edf3;gap:8px}
+.status:before{content:"";border-radius:50%;width:8px;height:8px;background:#a7bbc9}
+.status.ok:before{background:#56dfb7}
+#settings{background:transparent;color:#fff;border-color:#83a0b3;min-height:36px}
+#settings:hover{background:#244960}
+#metrics{display:grid;grid-template-columns:repeat(5,1fr);margin:25px 0 17px;padding:20px 0;background:white;border:1px solid var(--line);border-radius:10px}
+.metric{padding:0 9%;border-right:1px solid var(--line);justify-content:space-between;color:var(--muted);font-size:15px}
+.metric:last-child{border:0}
+.metric b{font-size:24px;line-height:1.35;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+nav{display:grid;grid-template-columns:repeat(6,1fr);border-bottom:1px solid #cfdce4;margin-bottom:24px}
+nav button{font-size:16px;min-height:54px;border:none;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--muted);padding:10px 3px}
+nav button:hover{background:#e8f0f4}
+nav [aria-current]{color:var(--teal);font-weight:bold;border-color:var(--teal)}
+h1,h2,h3,p{margin:0}
+h1{font-size:24px;letter-spacing:.03em}
+h2{font-size:21px}
+h3{font-size:17px;margin:20px 0 10px}
+p,details,.sub{color:var(--muted);font-size:14px}
+#note{margin:5px 0 16px}
+#filters,.sheet,.blank,.chart{border:1px solid var(--line);border-radius:10px;background:#fff}
+#filters{padding:19px;display:flex;align-items:flex-end;flex-wrap:wrap;gap:14px}
+label{font-size:14px;display:block;color:var(--muted)}
+#filters label{flex:1 1 125px;min-width:0}
+#filters label:first-child{flex:1.6 1 170px}
+#filters .date{flex-basis:150px}
+input,select{width:100%;display:block;margin-top:6px;color:var(--ink);min-width:0;padding-inline:10px}
+details{margin:13px 0}
+details p{margin:5px 0}
+#out{margin:22px 0 60px}
+#out .line{margin-bottom:10px}
+#out h2{font-size:17px}
+.blank{display:grid;justify-items:center;align-content:center;gap:12px;min-height:228px;padding:28px;text-align:center}
+.blank svg{color:#7596a6}
+.sheet{overflow:auto}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:14px}
+th,td{padding:13px 16px;border-bottom:1px solid #e6edf2;white-space:nowrap}
+th{background:#e7eef3;color:#425e71;font-weight:500}
+td.long,dialog td{white-space:normal;overflow-wrap:anywhere;min-width:155px}
+tbody tr:last-child td{border:0}
+tbody tr:hover{background:#f6fbfc}
+.link{color:var(--teal);font-weight:500;background:none;border:none;text-align:left;padding:0;min-height:0}
+.link:hover{text-decoration:underline}
+dialog{width:min(960px,94vw);border:0;border-radius:12px;color:inherit;padding:26px;max-height:88vh}
+dialog::backdrop{background:#0d293f65}
+#connect{width:min(450px,94vw)}
+#connect label{margin:16px 0}
+#connect .actions{justify-content:end;margin-top:20px}
+#connect .actions button:first-child{margin-right:auto}
+#alert{color:#a63521;margin-top:10px}
+.chart{padding:20px 24px;margin-bottom:20px;display:grid;gap:12px}
+.year{display:grid;grid-template-columns:50px 1fr;align-items:center;font-size:14px}
+.bar{display:flex;align-items:center;gap:8px;height:22px}
+.bar i{height:10px;background:#198783;border-radius:0 3px 3px 0}
+.bar+.bar i{background:#ce8831}
+@media(max-width:850px){
+.brand span{display:none}.metric{display:grid;gap:4px;text-align:center;padding:0 3px;font-size:13px}.metric b{font-size:20px}
+nav{grid-template-columns:repeat(3,1fr)}nav button{font-size:15px;min-height:44px}
+header .wrap{min-height:64px}#metrics{margin:15px 0 8px;padding:15px 0}
+#filters{padding:14px;gap:12px}#filters label,#filters .date{flex:1 1 43%}#filters label:first-child{flex:1 1 100%}
+#filters .actions{flex:1 1 100%}#filters .actions button{flex:1}
+h1{font-size:21px}.brand b{font-size:20px}.brand,.actions{gap:8px}dialog{padding:18px}
+}
+@media(max-width:485px){.status{font-size:12px}.metric{font-size:12px;padding:0 1px}.brand svg{width:27px}#settings{padding:6px 9px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<div class="brand"><svg width="35" height="35" viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M3 10 18 2l15 8-15 8z" fill="#67d6c4"/><path d="m3 17 15 8 15-8M3 24l15 8 15-8" stroke="#d8f4f3" stroke-width="3" stroke-linejoin="round"/></svg><b>知源</b><span>生成式人工智能科技情报数据库</span></div>
+<div class="actions"><span class="status" id="status" role="status">未连接</span><button id="settings">连接设置</button></div>
+</div></header>
+<main class="wrap">
+<div id="metrics" aria-label="数据库概况"></div>
+<nav aria-label="查询类型"></nav>
+<div class="line"><h1></h1><button class="link" id="refresh" hidden>刷新数据</button></div>
+<p id="note"></p>
+<form id="filters">
+<label>成果名称<input id="q" name="q" type="search" placeholder="输入题名关键词" maxlength="500"></label>
+<label>技术主题<select id="topic" name="topic"><option value="0">全部主题</option></select></label>
+<label>数据来源<select id="src" name="src"><option value="0">全部来源</option></select></label>
+<label class="date">起始日期<input name="d1" type="date" min="1000-01-01" max="9999-12-31"></label>
+<label class="date">截止日期<input name="d2" type="date" min="1000-01-01" max="9999-12-31"></label>
+<label>专利统计日期<select id="clock" name="clock"><option value="申请">申请日</option><option value="公开">公开日</option></select></label>
+<div class="actions"><button class="accent">查询</button><button type="reset">重置</button></div>
+</form>
+<details hidden><summary>数据源覆盖范围</summary><div id="coverage"></div></details>
+<div id="out" aria-live="polite"></div>
+</main>
+<dialog id="connect" aria-labelledby="ct"><form id="config" autocomplete="off">
+<h2 id="ct">连接数据服务</h2>
+<label>后端服务地址<input id="host" type="url" required value="http://127.0.0.1:8080" spellcheck="false"></label>
+<label>访问令牌<input id="token" type="password" required autocomplete="off" placeholder="输入 Flask 启动时显示的令牌"></label>
+<p>令牌仅在当前页面有效。请勿输入 MySQL 密码。</p>
+<p role="alert" id="alert"></p>
+<div class="actions"><button type="button" id="disconnect" hidden>断开连接</button><button type="button" id="cancel">取消</button><button id="login" class="accent">连接</button></div>
+</form></dialog>
+<dialog id="detail" aria-labelledby="dt"><div class="line"><h2 id="dt"></h2><button id="close">关闭</button></div><div id="info"></div></dialog>
 <script>
-const D={"details": [{"基本信息": [{"论文ID": 6, "DOI": null, "论文标题": "多模态生成的安全评测", "发表日期": "2026-01-10", "摘要": null, "发表载体": "模型评测论坛"}], "关联角色": [{"角色": "撰写", "位次": 1, "人员编号": 5, "标准姓名": "刘可", "原署名": "刘可", "机构编号": 2, "署名或申请机构": "云岚研究院"}], "技术主题": [{"主题": "多模态学习", "描述": "跨模态表示与生成"}, {"主题": "模型评测", "描述": "评估生成结果质量"}], "关键词": [], "来源追溯": [{"定位符": 5, "来源": "学术文献库", "源内编号": "P6", "原名": "多模态生成的安全评测", "原文": null, "批次": "A", "网址": null, "核验方式": "多字段比对", "依据": "题名、作者和日期逐项比对"}], "原始署名机构": []}, {"基本信息": [{"专利ID": 3, "标准申请标识": "DEMO-A03", "专利名称": "生成结果溯源方法", "申请日期": "2025-12-20", "公开日期": null, "公开公告号": null, "摘要": null}], "关联角色": [{"角色": "个人申请", "位次": null, "人员编号": 2, "标准姓名": "陈晨", "原署名": null, "机构编号": null, "署名或申请机构": null}, {"角色": "发明", "位次": null, "人员编号": 5, "标准姓名": "刘可", "原署名": null, "机构编号": null, "署名或申请机构": null}], "技术主题": [{"主题": "检索增强生成", "描述": "外部证据辅助生成"}, {"主题": "模型评测", "描述": "评估生成结果质量"}], "关键词": [], "来源追溯": [{"定位符": 10, "来源": "实验室汇交", "源内编号": "DEMO-A03", "原名": "生成结果溯源方法", "原文": null, "批次": "B", "网址": null, "核验方式": "标识符比对", "依据": "申请标识一致"}]}, {"基本信息": [{"论文ID": 5, "DOI": null, "论文标题": "长文本检索中的分块方法", "发表日期": "2025-06-09", "摘要": null, "发表载体": "语言计算年会"}], "关联角色": [{"角色": "撰写", "位次": 1, "人员编号": 1, "标准姓名": "林遥", "原署名": "林遥", "机构编号": 1, "署名或申请机构": "北辰大学"}], "技术主题": [{"主题": "检索增强生成", "描述": "外部证据辅助生成"}], "关键词": [{"关键词": "向量检索", "词频": 2}], "来源追溯": [{"定位符": 4, "来源": "学术文献库", "源内编号": "P5", "原名": "长文本检索中的分块方法", "原文": null, "批次": "A", "网址": null, "核验方式": "多字段比对", "依据": "题名、作者和日期逐项比对"}], "原始署名机构": []}, {"基本信息": [{"论文ID": 3, "DOI": "10.0000/demo.03", "论文标题": "检索增强生成的事实一致性评估", "发表日期": "2025-02-20", "摘要": null, "发表载体": "智能计算学报"}], "关联角色": [{"角色": "撰写", "位次": 1, "人员编号": 1, "标准姓名": "林遥", "原署名": "Lin Y.", "机构编号": 3, "署名或申请机构": "澄海科技"}, {"角色": "撰写", "位次": 2, "人员编号": 3, "标准姓名": "周宁", "原署名": "周宁", "机构编号": 1, "署名或申请机构": "北辰大学"}], "技术主题": [{"主题": "检索增强生成", "描述": "外部证据辅助生成"}, {"主题": "模型评测", "描述": "评估生成结果质量"}], "关键词": [{"关键词": "向量检索", "词频": null}, {"关键词": "事实性", "词频": 2}], "来源追溯": [{"定位符": 3, "来源": "学术文献库", "源内编号": "P3", "原名": "检索增强生成的事实一致性评估", "原文": null, "批次": "A", "网址": null, "核验方式": "多字段比对", "依据": "题名、作者和日期逐项比对"}], "原始署名机构": []}, {"基本信息": [{"专利ID": 4, "标准申请标识": "DEMO-A04", "专利名称": "视觉对齐训练方法", "申请日期": "2025-02-01", "公开日期": "2026-01-02", "公开公告号": "DEMO-N04", "摘要": null}], "关联角色": [{"角色": "发明", "位次": null, "人员编号": 5, "标准姓名": "刘可", "原署名": null, "机构编号": null, "署名或申请机构": null}, {"角色": "机构申请", "位次": null, "人员编号": null, "标准姓名": null, "原署名": null, "机构编号": 3, "署名或申请机构": "澄海科技"}], "技术主题": [{"主题": "多模态学习", "描述": "跨模态表示与生成"}], "关键词": [{"关键词": "视觉对齐", "词频": null}], "来源追溯": [{"定位符": 11, "来源": "专利公报样本", "源内编号": "DEMO-A04", "原名": "视觉对齐训练方法", "原文": null, "批次": "B", "网址": null, "核验方式": "标识符比对", "依据": "申请标识一致"}]}, {"基本信息": [{"论文ID": 2, "DOI": null, "论文标题": "多模态大模型的视觉对齐", "发表日期": "2024-11-05", "摘要": null, "发表载体": "视觉计算年会"}], "关联角色": [{"角色": "撰写", "位次": 1, "人员编号": 3, "标准姓名": "周宁", "原署名": "周宁", "机构编号": 2, "署名或申请机构": "云岚研究院"}, {"角色": "撰写", "位次": 2, "人员编号": 1, "标准姓名": "林遥", "原署名": "林遥", "机构编号": 3, "署名或申请机构": "澄海科技"}], "技术主题": [{"主题": "多模态学习", "描述": "跨模态表示与生成"}], "关键词": [{"关键词": "视觉对齐", "词频": 5}], "来源追溯": [{"定位符": 2, "来源": "学术文献库", "源内编号": "P2", "原名": "多模态大模型的视觉对齐", "原文": null, "批次": "A", "网址": null, "核验方式": "多字段比对", "依据": "题名、作者和日期逐项比对"}], "原始署名机构": [{"人员编号": 1, "原始机构名": "澄海科技"}]}, {"基本信息": [{"专利ID": 2, "标准申请标识": "DEMO-A02", "专利名称": "跨模态检索增强装置", "申请日期": "2024-11-02", "公开日期": "2025-04-09", "公开公告号": "DEMO-N02", "摘要": null}], "关联角色": [{"角色": "发明", "位次": null, "人员编号": 3, "标准姓名": "周宁", "原署名": null, "机构编号": null, "署名或申请机构": null}, {"角色": "机构申请", "位次": null, "人员编号": null, "标准姓名": null, "原署名": null, "机构编号": 2, "署名或申请机构": "云岚研究院"}, {"角色": "机构申请", "位次": null, "人员编号": null, "标准姓名": null, "原署名": null, "机构编号": 3, "署名或申请机构": "澄海科技"}], "技术主题": [{"主题": "检索增强生成", "描述": "外部证据辅助生成"}, {"主题": "多模态学习", "描述": "跨模态表示与生成"}], "关键词": [{"关键词": "视觉对齐", "词频": 3}], "来源追溯": [{"定位符": 9, "来源": "专利公报样本", "源内编号": "DEMO-A02", "原名": "跨模态检索增强装置", "原文": null, "批次": "B", "网址": null, "核验方式": "标识符比对", "依据": "申请标识一致"}, {"定位符": 37, "来源": "实验室汇交", "源内编号": "A2", "原名": "跨模态检索增强装置", "原文": null, "批次": "C", "网址": null, "核验方式": "标识符比对", "依据": "申请号一致"}]}, {"基本信息": [{"专利ID": 1, "标准申请标识": "DEMO-A01", "专利名称": "知识库增量检索方法", "申请日期": "2023-09-01", "公开日期": "2024-02-10", "公开公告号": "DEMO-N01", "摘要": null}], "关联角色": [{"角色": "个人申请", "位次": null, "人员编号": 3, "标准姓名": "周宁", "原署名": null, "机构编号": null, "署名或申请机构": null}, {"角色": "个人申请", "位次": null, "人员编号": 5, "标准姓名": "刘可", "原署名": null, "机构编号": null, "署名或申请机构": null}, {"角色": "发明", "位次": null, "人员编号": 1, "标准姓名": "林遥", "原署名": null, "机构编号": null, "署名或申请机构": null}, {"角色": "发明", "位次": null, "人员编号": 2, "标准姓名": "陈晨", "原署名": null, "机构编号": null, "署名或申请机构": null}, {"角色": "机构申请", "位次": null, "人员编号": null, "标准姓名": null, "原署名": null, "机构编号": 1, "署名或申请机构": "北辰大学"}, {"角色": "机构申请", "位次": null, "人员编号": null, "标准姓名": null, "原署名": null, "机构编号": 2, "署名或申请机构": "云岚研究院"}], "技术主题": [{"主题": "检索增强生成", "描述": "外部证据辅助生成"}], "关键词": [{"关键词": "向量检索", "词频": 2}], "来源追溯": [{"定位符": 8, "来源": "专利公报样本", "源内编号": "DEMO-A01", "原名": "知识库增量检索方法", "原文": null, "批次": "B", "网址": null, "核验方式": "标识符比对", "依据": "申请标识一致"}]}, {"基本信息": [{"论文ID": 1, "DOI": "10.0000/demo.01", "论文标题": "低资源场景下的检索增强生成", "发表日期": "2023-05-01", "摘要": "比较检索与生成联合训练的效果。", "发表载体": "智能计算学报"}], "关联角色": [{"角色": "撰写", "位次": 1, "人员编号": 1, "标准姓名": "林遥", "原署名": "Yao Lin", "机构编号": 1, "署名或申请机构": "北辰大学"}, {"角色": "撰写", "位次": 1, "人员编号": 1, "标准姓名": "林遥", "原署名": "Yao Lin", "机构编号": 2, "署名或申请机构": "云岚研究院"}, {"角色": "撰写", "位次": 2, "人员编号": 2, "标准姓名": "陈晨", "原署名": "陈晨", "机构编号": 2, "署名或申请机构": "云岚研究院"}], "技术主题": [{"主题": "检索增强生成", "描述": "外部证据辅助生成"}], "关键词": [{"关键词": "向量检索", "词频": 4}], "来源追溯": [{"定位符": 1, "来源": "学术文献库", "源内编号": "P1", "原名": "低资源场景下的检索增强生成", "原文": null, "批次": "A", "网址": null, "核验方式": "多字段比对", "依据": "题名、作者和日期逐项比对"}, {"定位符": 30, "来源": "实验室汇交", "源内编号": "P1", "原名": "低资源场景下的检索增强生成", "原文": "作者 Yao Lin", "批次": "C", "网址": "https://example.org/p1", "核验方式": "标识符比对", "依据": "DOI 一致"}], "原始署名机构": [{"人员编号": 1, "原始机构名": "Yunlan Institute"}, {"人员编号": 1, "原始机构名": "北辰学院"}]}, {"基本信息": [{"论文ID": 4, "DOI": null, "论文标题": "低资源场景下的检索增强生成", "发表日期": "2023-05-01", "摘要": null, "发表载体": null}], "关联角色": [{"角色": "撰写", "位次": 1, "人员编号": 4, "标准姓名": "陈晨", "原署名": "陈晨", "机构编号": null, "署名或申请机构": null}], "技术主题": [], "关键词": [], "来源追溯": [{"定位符": 31, "来源": "实验室汇交", "源内编号": "P4", "原名": "低资源场景下的检索增强生成", "原文": null, "批次": "C", "网址": null, "核验方式": "原始资料核对", "依据": "汇交作者已确认独立条目，跨库重复性待复查"}], "原始署名机构": [{"人员编号": 4, "原始机构名": "北辰大"}]}], "1": [{"类别": "论文", "编号": 6, "成果名称": "多模态生成的安全评测", "发表或申请日": "2026-01-10", "公开日": null, "DOI或申请号": null, "载体或公告号": "模型评测论坛", "技术主题": "多模态学习、模型评测", "数据来源": "学术文献库"}, {"类别": "专利", "编号": 3, "成果名称": "生成结果溯源方法", "发表或申请日": "2025-12-20", "公开日": null, "DOI或申请号": "DEMO-A03", "载体或公告号": null, "技术主题": "检索增强生成、模型评测", "数据来源": "实验室汇交"}, {"类别": "论文", "编号": 5, "成果名称": "长文本检索中的分块方法", "发表或申请日": "2025-06-09", "公开日": null, "DOI或申请号": null, "载体或公告号": "语言计算年会", "技术主题": "检索增强生成", "数据来源": "学术文献库"}, {"类别": "论文", "编号": 3, "成果名称": "检索增强生成的事实一致性评估", "发表或申请日": "2025-02-20", "公开日": null, "DOI或申请号": "10.0000/demo.03", "载体或公告号": "智能计算学报", "技术主题": "检索增强生成、模型评测", "数据来源": "学术文献库"}, {"类别": "专利", "编号": 4, "成果名称": "视觉对齐训练方法", "发表或申请日": "2025-02-01", "公开日": "2026-01-02", "DOI或申请号": "DEMO-A04", "载体或公告号": "DEMO-N04", "技术主题": "多模态学习", "数据来源": "专利公报样本"}, {"类别": "论文", "编号": 2, "成果名称": "多模态大模型的视觉对齐", "发表或申请日": "2024-11-05", "公开日": null, "DOI或申请号": null, "载体或公告号": "视觉计算年会", "技术主题": "多模态学习", "数据来源": "学术文献库"}, {"类别": "专利", "编号": 2, "成果名称": "跨模态检索增强装置", "发表或申请日": "2024-11-02", "公开日": "2025-04-09", "DOI或申请号": "DEMO-A02", "载体或公告号": "DEMO-N02", "技术主题": "检索增强生成、多模态学习", "数据来源": "专利公报样本、实验室汇交"}, {"类别": "专利", "编号": 1, "成果名称": "知识库增量检索方法", "发表或申请日": "2023-09-01", "公开日": "2024-02-10", "DOI或申请号": "DEMO-A01", "载体或公告号": "DEMO-N01", "技术主题": "检索增强生成", "数据来源": "专利公报样本"}, {"类别": "论文", "编号": 1, "成果名称": "低资源场景下的检索增强生成", "发表或申请日": "2023-05-01", "公开日": null, "DOI或申请号": "10.0000/demo.01", "载体或公告号": "智能计算学报", "技术主题": "检索增强生成", "数据来源": "学术文献库、实验室汇交"}, {"类别": "论文", "编号": 4, "成果名称": "低资源场景下的检索增强生成", "发表或申请日": "2023-05-01", "公开日": null, "DOI或申请号": null, "载体或公告号": null, "技术主题": null, "数据来源": "实验室汇交"}], "4": [{"机构甲": "云岚研究院 #2", "机构乙": "澄海科技 #3", "合作类型": "共同申请", "成果编号": 2, "相关成果": "跨模态检索增强装置", "统计日期": "2024-11-02"}, {"机构甲": "云岚研究院 #2", "机构乙": "澄海科技 #3", "合作类型": "共同发文", "成果编号": 2, "相关成果": "多模态大模型的视觉对齐", "统计日期": "2024-11-05"}, {"机构甲": "北辰大学 #1", "机构乙": "云岚研究院 #2", "合作类型": "共同发文", "成果编号": 1, "相关成果": "低资源场景下的检索增强生成", "统计日期": "2023-05-01"}, {"机构甲": "北辰大学 #1", "机构乙": "云岚研究院 #2", "合作类型": "共同申请", "成果编号": 1, "相关成果": "知识库增量检索方法", "统计日期": "2023-09-01"}, {"机构甲": "北辰大学 #1", "机构乙": "澄海科技 #3", "合作类型": "共同发文", "成果编号": 3, "相关成果": "检索增强生成的事实一致性评估", "统计日期": "2025-02-20"}], "5": [{"主题": "多模态学习", "类别": "专利", "编号": 2, "成果名称": "跨模态检索增强装置", "关系": "发明", "人员": "周宁 #3", "原署名": null, "机构": null, "来源": "专利公报样本", "源记录": 9}, {"主题": "多模态学习", "类别": "专利", "编号": 2, "成果名称": "跨模态检索增强装置", "关系": "发明", "人员": "周宁 #3", "原署名": null, "机构": null, "来源": "实验室汇交", "源记录": 37}, {"主题": "多模态学习", "类别": "专利", "编号": 2, "成果名称": "跨模态检索增强装置", "关系": "机构申请", "人员": null, "原署名": null, "机构": "云岚研究院 #2", "来源": "专利公报样本", "源记录": 9}, {"主题": "多模态学习", "类别": "专利", "编号": 2, "成果名称": "跨模态检索增强装置", "关系": "机构申请", "人员": null, "原署名": null, "机构": "云岚研究院 #2", "来源": "实验室汇交", "源记录": 37}, {"主题": "多模态学习", "类别": "专利", "编号": 2, "成果名称": "跨模态检索增强装置", "关系": "机构申请", "人员": null, "原署名": null, "机构": "澄海科技 #3", "来源": "专利公报样本", "源记录": 9}, {"主题": "多模态学习", "类别": "专利", "编号": 2, "成果名称": "跨模态检索增强装置", "关系": "机构申请", "人员": null, "原署名": null, "机构": "澄海科技 #3", "来源": "实验室汇交", "源记录": 37}, {"主题": "多模态学习", "类别": "专利", "编号": 4, "成果名称": "视觉对齐训练方法", "关系": "发明", "人员": "刘可 #5", "原署名": null, "机构": null, "来源": "专利公报样本", "源记录": 11}, {"主题": "多模态学习", "类别": "专利", "编号": 4, "成果名称": "视觉对齐训练方法", "关系": "机构申请", "人员": null, "原署名": null, "机构": "澄海科技 #3", "来源": "专利公报样本", "源记录": 11}, {"主题": "多模态学习", "类别": "论文", "编号": 2, "成果名称": "多模态大模型的视觉对齐", "关系": "撰写", "人员": "周宁 #3", "原署名": "周宁", "机构": "云岚研究院 #2", "来源": "学术文献库", "源记录": 2}, {"主题": "多模态学习", "类别": "论文", "编号": 2, "成果名称": "多模态大模型的视觉对齐", "关系": "撰写", "人员": "林遥 #1", "原署名": "林遥", "机构": "澄海科技 #3", "来源": "学术文献库", "源记录": 2}, {"主题": "多模态学习", "类别": "论文", "编号": 6, "成果名称": "多模态生成的安全评测", "关系": "撰写", "人员": "刘可 #5", "原署名": "刘可", "机构": "云岚研究院 #2", "来源": "学术文献库", "源记录": 5}, {"主题": "检索增强生成", "类别": "专利", "编号": 1, "成果名称": "知识库增量检索方法", "关系": "个人申请", "人员": "刘可 #5", "原署名": null, "机构": null, "来源": "专利公报样本", "源记录": 8}, {"主题": "检索增强生成", "类别": "专利", "编号": 1, "成果名称": "知识库增量检索方法", "关系": "个人申请", "人员": "周宁 #3", "原署名": null, "机构": null, "来源": "专利公报样本", "源记录": 8}, {"主题": "检索增强生成", "类别": "专利", "编号": 1, "成果名称": "知识库增量检索方法", "关系": "发明", "人员": "林遥 #1", "原署名": null, "机构": null, "来源": "专利公报样本", "源记录": 8}, {"主题": "检索增强生成", "类别": "专利", "编号": 1, "成果名称": "知识库增量检索方法", "关系": "发明", "人员": "陈晨 #2", "原署名": null, "机构": null, "来源": "专利公报样本", "源记录": 8}, {"主题": "检索增强生成", "类别": "专利", "编号": 1, "成果名称": "知识库增量检索方法", "关系": "机构申请", "人员": null, "原署名": null, "机构": "云岚研究院 #2", "来源": "专利公报样本", "源记录": 8}, {"主题": "检索增强生成", "类别": "专利", "编号": 1, "成果名称": "知识库增量检索方法", "关系": "机构申请", "人员": null, "原署名": null, "机构": "北辰大学 #1", "来源": "专利公报样本", "源记录": 8}, {"主题": "检索增强生成", "类别": "专利", "编号": 2, "成果名称": "跨模态检索增强装置", "关系": "发明", "人员": "周宁 #3", "原署名": null, "机构": null, "来源": "专利公报样本", "源记录": 9}, {"主题": "检索增强生成", "类别": "专利", "编号": 2, "成果名称": "跨模态检索增强装置", "关系": "发明", "人员": "周宁 #3", "原署名": null, "机构": null, "来源": "实验室汇交", "源记录": 37}, {"主题": "检索增强生成", "类别": "专利", "编号": 2, "成果名称": "跨模态检索增强装置", "关系": "机构申请", "人员": null, "原署名": null, "机构": "云岚研究院 #2", "来源": "专利公报样本", "源记录": 9}, {"主题": "检索增强生成", "类别": "专利", "编号": 2, "成果名称": "跨模态检索增强装置", "关系": "机构申请", "人员": null, "原署名": null, "机构": "云岚研究院 #2", "来源": "实验室汇交", "源记录": 37}, {"主题": "检索增强生成", "类别": "专利", "编号": 2, "成果名称": "跨模态检索增强装置", "关系": "机构申请", "人员": null, "原署名": null, "机构": "澄海科技 #3", "来源": "专利公报样本", "源记录": 9}, {"主题": "检索增强生成", "类别": "专利", "编号": 2, "成果名称": "跨模态检索增强装置", "关系": "机构申请", "人员": null, "原署名": null, "机构": "澄海科技 #3", "来源": "实验室汇交", "源记录": 37}, {"主题": "检索增强生成", "类别": "专利", "编号": 3, "成果名称": "生成结果溯源方法", "关系": "个人申请", "人员": "陈晨 #2", "原署名": null, "机构": null, "来源": "实验室汇交", "源记录": 10}, {"主题": "检索增强生成", "类别": "专利", "编号": 3, "成果名称": "生成结果溯源方法", "关系": "发明", "人员": "刘可 #5", "原署名": null, "机构": null, "来源": "实验室汇交", "源记录": 10}, {"主题": "检索增强生成", "类别": "论文", "编号": 1, "成果名称": "低资源场景下的检索增强生成", "关系": "撰写", "人员": "林遥 #1", "原署名": "Yao Lin", "机构": "云岚研究院 #2", "来源": "学术文献库", "源记录": 1}, {"主题": "检索增强生成", "类别": "论文", "编号": 1, "成果名称": "低资源场景下的检索增强生成", "关系": "撰写", "人员": "林遥 #1", "原署名": "Yao Lin", "机构": "云岚研究院 #2", "来源": "实验室汇交", "源记录": 30}, {"主题": "检索增强生成", "类别": "论文", "编号": 1, "成果名称": "低资源场景下的检索增强生成", "关系": "撰写", "人员": "林遥 #1", "原署名": "Yao Lin", "机构": "北辰大学 #1", "来源": "学术文献库", "源记录": 1}, {"主题": "检索增强生成", "类别": "论文", "编号": 1, "成果名称": "低资源场景下的检索增强生成", "关系": "撰写", "人员": "林遥 #1", "原署名": "Yao Lin", "机构": "北辰大学 #1", "来源": "实验室汇交", "源记录": 30}, {"主题": "检索增强生成", "类别": "论文", "编号": 1, "成果名称": "低资源场景下的检索增强生成", "关系": "撰写", "人员": "陈晨 #2", "原署名": "陈晨", "机构": "云岚研究院 #2", "来源": "学术文献库", "源记录": 1}, {"主题": "检索增强生成", "类别": "论文", "编号": 1, "成果名称": "低资源场景下的检索增强生成", "关系": "撰写", "人员": "陈晨 #2", "原署名": "陈晨", "机构": "云岚研究院 #2", "来源": "实验室汇交", "源记录": 30}, {"主题": "检索增强生成", "类别": "论文", "编号": 3, "成果名称": "检索增强生成的事实一致性评估", "关系": "撰写", "人员": "周宁 #3", "原署名": "周宁", "机构": "北辰大学 #1", "来源": "学术文献库", "源记录": 3}, {"主题": "检索增强生成", "类别": "论文", "编号": 3, "成果名称": "检索增强生成的事实一致性评估", "关系": "撰写", "人员": "林遥 #1", "原署名": "Lin Y.", "机构": "澄海科技 #3", "来源": "学术文献库", "源记录": 3}, {"主题": "检索增强生成", "类别": "论文", "编号": 5, "成果名称": "长文本检索中的分块方法", "关系": "撰写", "人员": "林遥 #1", "原署名": "林遥", "机构": "北辰大学 #1", "来源": "学术文献库", "源记录": 4}, {"主题": "模型评测", "类别": "专利", "编号": 3, "成果名称": "生成结果溯源方法", "关系": "个人申请", "人员": "陈晨 #2", "原署名": null, "机构": null, "来源": "实验室汇交", "源记录": 10}, {"主题": "模型评测", "类别": "专利", "编号": 3, "成果名称": "生成结果溯源方法", "关系": "发明", "人员": "刘可 #5", "原署名": null, "机构": null, "来源": "实验室汇交", "源记录": 10}, {"主题": "模型评测", "类别": "论文", "编号": 3, "成果名称": "检索增强生成的事实一致性评估", "关系": "撰写", "人员": "周宁 #3", "原署名": "周宁", "机构": "北辰大学 #1", "来源": "学术文献库", "源记录": 3}, {"主题": "模型评测", "类别": "论文", "编号": 3, "成果名称": "检索增强生成的事实一致性评估", "关系": "撰写", "人员": "林遥 #1", "原署名": "Lin Y.", "机构": "澄海科技 #3", "来源": "学术文献库", "源记录": 3}, {"主题": "模型评测", "类别": "论文", "编号": 6, "成果名称": "多模态生成的安全评测", "关系": "撰写", "人员": "刘可 #5", "原署名": "刘可", "机构": "云岚研究院 #2", "来源": "学术文献库", "源记录": 5}], "6": [{"问题": "专利缺少字段", "编号": 3, "对象": "生成结果溯源方法", "对照编号": null, "说明": "公开日未知或未公开、公告号、关键词"}, {"问题": "已核验未匹配", "编号": 35, "对象": "陈晨", "对照编号": null, "说明": "人员 · 实验室汇交 · 同名且缺少单位，暂无法确定"}, {"问题": "待核验", "编号": 34, "对象": "北辰大", "对照编号": null, "说明": "机构 · 实验室汇交"}, {"问题": "待核验", "编号": 36, "对象": "多模态生成的安全评测", "对照编号": null, "说明": "论文 · 实验室汇交"}, {"问题": "疑似重复机构", "编号": 1, "对象": "北辰大、北辰大学", "对照编号": 4, "说明": "机构名或别名重合"}, {"问题": "疑似重复论文", "编号": 1, "对象": "低资源场景下的检索增强生成", "对照编号": 4, "说明": "同题名，需核对作者、时间及 DOI"}, {"问题": "缺少署名机构", "编号": 4, "对象": "陈晨", "对照编号": 4, "说明": "仅保留原始机构名"}, {"问题": "论文缺少字段", "编号": 2, "对象": "多模态大模型的视觉对齐", "对照编号": null, "说明": "DOI"}, {"问题": "论文缺少字段", "编号": 4, "对象": "低资源场景下的检索增强生成", "对照编号": null, "说明": "DOI、载体、主题、关键词"}, {"问题": "论文缺少字段", "编号": 5, "对象": "长文本检索中的分块方法", "对照编号": null, "说明": "DOI"}, {"问题": "论文缺少字段", "编号": 6, "对象": "多模态生成的安全评测", "对照编号": null, "说明": "DOI、关键词"}, {"问题": "跨源收录（专利）", "编号": 2, "对象": "跨模态检索增强装置", "对照编号": null, "说明": "2 个来源：专利公报样本、实验室汇交"}, {"问题": "跨源收录（论文）", "编号": 1, "对象": "低资源场景下的检索增强生成", "对照编号": null, "说明": "2 个来源：学术文献库、实验室汇交"}], "sources": [{"source_id": 1, "data_source_name": "学术文献库", "source_type": "公开数据库", "coverage_scope": "生成式人工智能文献及作者", "coverage_year": "2022–2026", "coverage_doc_type": "论文、人员、机构", "coverage_region": "全球"}, {"source_id": 2, "data_source_name": "实验室汇交", "source_type": "数据文件", "coverage_scope": "合作单位自报成果", "coverage_year": "2023–2026", "coverage_doc_type": "论文、专利、人员、机构", "coverage_region": "中国"}, {"source_id": 3, "data_source_name": "专利公报样本", "source_type": "采集批次", "coverage_scope": "公开申请节选", "coverage_year": "2022–2026", "coverage_doc_type": "专利", "coverage_region": "中国"}], "authors": [{"wid": 4, "standard_name": "陈晨", "researcher_id": 4, "inst_name": null, "institution_id": null}, {"wid": 1, "standard_name": "林遥", "researcher_id": 1, "inst_name": "云岚研究院", "institution_id": 2}, {"wid": 1, "standard_name": "陈晨", "researcher_id": 2, "inst_name": "云岚研究院", "institution_id": 2}, {"wid": 2, "standard_name": "周宁", "researcher_id": 3, "inst_name": "云岚研究院", "institution_id": 2}, {"wid": 6, "standard_name": "刘可", "researcher_id": 5, "inst_name": "云岚研究院", "institution_id": 2}, {"wid": 1, "standard_name": "林遥", "researcher_id": 1, "inst_name": "北辰大学", "institution_id": 1}, {"wid": 5, "standard_name": "林遥", "researcher_id": 1, "inst_name": "北辰大学", "institution_id": 1}, {"wid": 3, "standard_name": "周宁", "researcher_id": 3, "inst_name": "北辰大学", "institution_id": 1}, {"wid": 2, "standard_name": "林遥", "researcher_id": 1, "inst_name": "澄海科技", "institution_id": 3}, {"wid": 3, "standard_name": "林遥", "researcher_id": 1, "inst_name": "澄海科技", "institution_id": 3}]},titles=['成果检索','年度趋势','研究人员','机构合作','跨源关联','质量检查'],notes=['点击成果名称查看关联人员、机构及来源。','按规范成果去重。选择公开日期时，未公开或缺少公开日的专利不计入。','按人员编号统计发文量。同一作者在同篇论文署名多个机构只计一次。','每项成果中的一对机构仅出现一次。','每行列出主题、参与角色及成果出处。同一成果可有多行，来源列仅指成果的出处。','疑似重复需人工复核。跨源收录表示同一成果有多个来源，属于正常收录。']
-const $=x=>document.querySelector(x),list=x=>(x||'').split('、'),unique=a=>[...new Set(a)],key=r=>r.类别+r.编号
-let mode=1
-function rows(n,{q='',topic='',src='',start='',end='',clock='申请'}={}){
- if(n==6)return D[6]
- const day=r=>r.类别==='专利'&&clock==='公开'?r.公开日:r.发表或申请日
- const w=D[1].filter(r=>r.数据来源&&day(r)&&(!start||day(r)>=start)&&(!end||day(r)<=end)&&r.成果名称.toLowerCase().includes(q.trim().toLowerCase())&&(!topic||list(r.技术主题).includes(topic))&&(!src||list(r.数据来源).includes(src))).sort((a,b)=>day(b).localeCompare(day(a)))
- const keys=new Map(w.map(r=>[key(r),r]))
- if(n==1)return w
- if(n==2){
- let years={}
- for(const r of w){let y=day(r).slice(0,4);years[y]??={年份:Number(y),论文数:0,专利数:0};years[y][r.类别+'数']++}
- return Object.values(years)}
- if(n==3){
- let people={}
- for(const a of D.authors)if(keys.has('论文'+a.wid)){
- let p=people[a.researcher_id]??={人员编号:a.researcher_id,研究人员:a.standard_name,发文量:new Set(),相关署名机构:new Set()}
- p.发文量.add(a.wid);if(a.inst_name)p.相关署名机构.add(a.inst_name+' #'+a.institution_id)}
- return Object.values(people).map(p=>({...p,发文量:p.发文量.size,相关署名机构:[...p.相关署名机构].join('、')||null})).sort((a,b)=>b.发文量-a.发文量)}
- if(n==4)return D[4].flatMap(r=>{let a=keys.get((r.合作类型==='共同发文'?'论文':'专利')+r.成果编号);return a?[{...r,统计日期:day(a)}]:[]})
- return D[5].filter(r=>keys.has(key(r))&&(!topic||r.主题===topic))
+'use strict';
+const $=s=>document.querySelector(s);
+const pages=[
+ ['成果检索','按题名、技术主题、数据来源及日期检索论文和专利。'],
+ ['年度趋势','论文按发表年份统计，专利按申请年份或公开年份统计。'],
+ ['研究人员','按研究人员统计发文量，同一作者的同一篇论文只计一次。'],
+ ['机构合作','按成果列出共同发表论文或共同申请专利的机构。'],
+ ['跨源关联','按技术主题展示成果、参与人员、机构及收录来源。'],
+ ['数据质量','汇总疑似重复、字段缺失、来源核验及跨源收录情况。']
+];
+const fields=[['已溯源论文','已溯源论文'],['已溯源专利','已溯源专利'],['人员','研究人员'],['机构','机构'],['数据源','数据源']];
+const labels={'发表或申请日':'发表日期 / 申请日','DOI或申请号':'DOI / 申请号','载体或公告号':'发表载体 / 公告号','问题':'检查项目','对象':'检查对象','源记录':'源记录编号','相关署名机构':'署名机构','原署名':'原始署名','定位符':'源记录编号','人员':'研究人员','论文ID':'论文编号','专利ID':'专利编号','依据':'核验依据','原名':'原始名称','原文':'原始内容','网址':'来源网址'};
+let mode=1, connection=null, active=null, detailRequest=null;
+const filters=$('#filters'),out=$('#out'),dialog=$('#connect');
+function node(tag,text,cls){
+ const el=document.createElement(tag);
+ if(text!=null)el.textContent=text;
+ if(cls)el.className=cls;
+ return el;
 }
-function table(data,click=false){
- if(!data.length)return '<aside>未找到符合条件的记录。</aside>'
- return '<section><table><thead><tr>'+Object.keys(data[0]).map(k=>'<th>'+k+'</th>').join('')+'</tr></thead><tbody>'+data.map(r=>'<tr>'+Object.entries(r).map(([k,v])=>'<td>'+(click&&k==='成果名称'?'<button onclick="detail('+D[1].indexOf(r)+')">'+v+'</button>':v??'—')+'</td>').join('')+'</tr>').join('')+'</tbody></table></section>'
+function button(text,action,cls='link'){
+ const b=node('button',text,cls);b.type='button';b.onclick=action;return b;
 }
-function detail(i){
- const a=D[1][i]
- $('dialog div').innerHTML='<h2>'+a.成果名称+'</h2>'+Object.entries(D.details[i]).map(([name,items])=>'<h3>'+name+'</h3>'+table(items)).join('')
- $('dialog').showModal()
+function status(text,ok=false){
+ $('#status').textContent=text;$('#status').classList.toggle('ok',ok);
 }
-function render(){
- let f=Object.fromEntries(['q','src','topic','start','end','clock'].map(k=>[k,$('#'+k).value]))
- $('form').hidden=mode===6;$('#clock').parentNode.hidden=mode===3
- $('nav').innerHTML=titles.map((t,i)=>'<button class="'+(i+1===mode?'on':'')+'" onclick="mode='+(i+1)+';render()">'+t+'</button>').join('')
- $('h1').textContent=titles[mode-1]+'　Q'+mode;$('#note').textContent=(mode===6?'':'仅展示已核验并关联来源的成果。')+notes[mode-1]
- if(mode!==6&&f.start&&f.end&&f.start>f.end){$('#out').textContent='起始日不能晚于截止日';return}
- let r=rows(mode,f),plot=''
- if(mode===2&&r.length){let max=Math.max(...r.flatMap(x=>[x.论文数,x.专利数]))
- plot='<section class=plot><span>● 论文</span>　<i>● 专利</i>'+r.map(x=>'<div class=year><b>'+x.年份+'</b><div>'+[x.论文数,x.专利数].map(v=>'<div class=bar><div style="width:'+v*90/max+'%"></div>'+v+'</div>').join('')+'</div></div>').join('')+'</section>'}
- $('#out').innerHTML=plot+'<h4>共 '+r.length+' 条记录</h4>'+table(r,mode===1)
+function metrics(data){
+ $('#metrics').replaceChildren(...fields.map(([key,label])=>{
+  const el=node('div',null,'metric');
+  const value=data?.stats[key];
+  el.append(node('span',label),node('b',value??'—'));return el;
+ }));
 }
-for(let t of unique(D[5].map(r=>r.主题)))$('#topic').add(new Option(t,t))
-for(let s of D.sources){$('#src').add(new Option(s.data_source_name,s.data_source_name));$('details').innerHTML+='<p>'+[s.data_source_name,s.coverage_scope,s.coverage_year,s.coverage_doc_type,s.coverage_region].join('　')+'</p>'}
-$('form').onsubmit=e=>{e.preventDefault();render()};$('form').onreset=()=>setTimeout(render,0);$('form').onchange=render;render()
-</script></html>
+function options(id,items,key,caption){
+ const el=$(id),old=el.value;
+ el.options.length=1;
+ for(const r of items)el.add(new Option(r[caption],r[key]));
+ el.value=[...el.options].some(o=>o.value===old)?old:'0';
+}
+function meta(data){
+ metrics(data);
+ options('#topic',data?.topics||[],'topic_id','topic_name');
+ options('#src',data?.sources||[],'source_id','data_source_name');
+ const box=$('#coverage');box.replaceChildren();
+ for(const s of data?.sources||[]){
+  box.append(node('p',[s.data_source_name,s.coverage_scope,s.coverage_year,s.coverage_doc_type,s.coverage_region].filter(Boolean).join(' · ')));
+ }
+ $('details').hidden=!box.childElementCount||mode===6;
+}
+function empty(message,action){
+ const box=node('div',null,'blank');
+ box.innerHTML='<svg width="44" height="44" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><ellipse cx="24" cy="10" rx="16" ry="6"/><path d="M8 10v26c0 8 32 8 32 0V10M8 23c0 8 32 8 32 0"/></svg>';
+ box.append(node('p',message));if(action)box.append(action);out.replaceChildren(box);
+}
+function openConfig(){
+ $('#alert').textContent='';$('#disconnect').hidden=!connection;
+ $('#host').value=connection?.base||'http://127.0.0.1:8080';$('#token').value='';
+ dialog.showModal();$('#token').focus();
+}
+function disconnected(){
+ status('未连接');meta(null);
+ empty('尚未连接数据服务',button('连接服务',openConfig,'accent'));
+}
+function endpoint(text){
+ const u=new URL(text.trim());
+ if(u.username||u.password||u.search||u.hash||
+  !(u.protocol==='https:'||(u.protocol==='http:'&&['localhost','127.0.0.1','[::1]'].includes(u.hostname))))
+  throw Error('请使用 HTTPS 服务地址或本机 Flask 地址。');
+ return u.href.replace(/\/+$/,'');
+}
+async function api(conn,path,controller){
+ const timer=setTimeout(()=>controller.abort('timeout'),20000);
+ try{
+  const r=await fetch(conn.base+'/api/'+path,{signal:controller.signal,cache:'no-store',credentials:'omit',
+    redirect:'error',headers:{Authorization:'Bearer '+conn.token}});
+  if(r.status===401)throw Error('访问令牌无效，请重新连接。');
+  if(r.status===404)throw Error('未找到接口或记录，请确认后端地址及版本。');
+  const data=await r.json();
+  if(!r.ok)throw Error(data.error||'查询失败，请检查数据库服务。');
+  return data;
+ }catch(e){
+  if(controller.signal.reason==='timeout')throw Error('请求超时，请检查后端服务。');
+  if(e instanceof TypeError)throw Error('无法连接后端，请检查服务地址、启动状态及浏览器的本地网络访问权限。');
+  if(e instanceof SyntaxError)throw Error('后端未返回有效的 JSON 数据。');
+  throw e;
+ }finally{clearTimeout(timer)}
+}
+function table(rows,links=false){
+ if(!rows.length)return node('p','暂无记录');
+ const wrap=node('div',null,'sheet'),t=node('table'),head=t.createTHead().insertRow(),body=t.createTBody();
+ const keys=Object.keys(rows[0]);
+ for(const k of keys)head.append(node('th',Object.hasOwn(labels,k)?labels[k]:k));
+ for(const row of rows){
+  const tr=body.insertRow();
+  for(const k of keys){
+   const cell=tr.insertCell(),value=row[k]??'—';
+   if(String(value).length>20||['成果名称','相关成果'].includes(k))cell.className='long';
+   if(links&&['成果名称','相关成果'].includes(k)){
+    const kind=row.类别??(row.合作类型==='共同发文'?'论文':'专利');
+    cell.append(button(value,()=>showDetail(kind,row.编号??row.成果编号)));
+   }else cell.textContent=value;
+  }
+ }
+ wrap.append(t);return wrap;
+}
+async function showDetail(kind,id){
+ detailRequest?.abort();
+ const ctrl=detailRequest=new AbortController();
+ $('#dt').textContent='成果详情';$('#info').replaceChildren(node('p','正在查询…'));$('#detail').showModal();
+ try{
+  const data=await api(connection,'detail/'+encodeURIComponent(kind)+'/'+encodeURIComponent(id),ctrl);
+  if(ctrl!==detailRequest||ctrl.signal.aborted)return;
+  $('#dt').textContent=data.title;$('#info').replaceChildren();
+  for(const [name,rows] of Object.entries(data.info))$('#info').append(node('h3',name),table(rows));
+ }catch(e){if(ctrl===detailRequest)$('#info').textContent=e.message}
+}
+function trend(rows){
+ const item=node('section',null,'chart');
+ let max=1;
+ for(const r of rows)max=Math.max(max,+r.论文数,+r.专利数);
+ for(const r of rows){
+  const year=node('div',null,'year'),group=node('div');year.append(node('b',r.年份),group);
+  for(const key of ['论文数','专利数']){
+   const bar=node('div',null,'bar'),fill=node('i');fill.style.width=(r[key]/max*65)+'%';
+   bar.append(fill,node('span',key.slice(0,2)+' '+r[key]));group.append(bar);
+  }
+  item.append(year);
+ }
+ return item;
+}
+function render(data){
+ meta(data);out.replaceChildren();
+ const line=node('div',null,'line');line.append(node('h2','查询结果'),node('span','共 '+data.count+' 条','sub'));
+ if(!data.rows.length){empty(mode===6?'暂无检查记录':'未查询到符合条件的记录');out.prepend(line);return}
+ out.append(line);
+ if(mode===2)out.append(trend(data.rows));
+ out.append(table(data.rows,true));
+}
+async function load(candidate=null){
+ const conn=candidate||connection;
+ if(!conn){disconnected();return}
+ active?.abort();
+ const switchServer=candidate&&connection&&connection.base!==candidate.base;
+ const params=new URLSearchParams(mode===6||switchServer?[]:new FormData(filters));
+ if(params.get('d1')&&params.get('d2')&&params.get('d1')>params.get('d2')){
+  if(candidate)$('#alert').textContent='起始日期不能晚于截止日期。';
+  else{status('已连接',true);empty('起始日期不能晚于截止日期。')}
+  return;
+ }
+ const ctrl=active=new AbortController();
+ if(candidate){$('#login').disabled=true;$('#alert').textContent='正在连接…'}
+ else{status('查询中');empty('正在查询…')}
+ try{
+  const data=await api(conn,'query/'+mode+(mode===6?'':'?'+params),ctrl);
+  if(ctrl!==active||ctrl.signal.aborted)return;
+  if(data.query!==mode||!Array.isArray(data.rows)||!Array.isArray(data.topics)||!Array.isArray(data.sources)||!data.stats||data.count!==data.rows.length)
+   throw Error('接口返回的数据格式不符。');
+  if(switchServer){for(const el of filters.elements)if(el.name)el.value=el.tagName==='SELECT'?el.options[0].value:''}
+  render(data);
+  connection=conn;status('已连接',true);$('#refresh').hidden=false;
+  if(candidate)dialog.close();
+ }catch(e){
+  if(ctrl!==active||ctrl.signal.reason?.name==='AbortError')return;
+  if(candidate)$('#alert').textContent=e.message;
+  else{status('连接异常');metrics(null);empty(e.message,button('连接设置',openConfig,'accent'))}
+ }finally{if(candidate)$('#login').disabled=false}
+}
+function page(n){
+ mode=n;
+ document.querySelectorAll('nav button').forEach((b,i)=>i===n-1?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+ $('h1').textContent=pages[n-1][0];$('#note').textContent=pages[n-1][1];
+ filters.hidden=n===6;$('#clock').disabled=n===3;$('#clock').parentElement.hidden=n===3;
+ $('details').hidden=n===6||!$('#coverage').childElementCount;
+ load();
+}
+pages.forEach(([name],i)=>$('nav').append(button(name,()=>page(i+1),'')));
+$('#config').onsubmit=e=>{
+ e.preventDefault();
+ try{load({base:endpoint($('#host').value),token:$('#token').value.trim()})}
+ catch(err){$('#alert').textContent=err.message}
+};
+$('#settings').onclick=openConfig;
+$('#refresh').onclick=()=>load();
+$('#cancel').onclick=()=>dialog.close();
+dialog.onclose=()=>{if($('#login').disabled)active?.abort();$('#token').value=''};
+window.addEventListener('pagehide',()=>{active?.abort();detailRequest?.abort();connection=null;$('#token').value='';$('#detail').close();dialog.close();$('#refresh').hidden=true;disconnected()});
+$('#disconnect').onclick=()=>{
+ active?.abort();connection=null;dialog.close();$('#refresh').hidden=true;filters.reset();disconnected();
+};
+$('#close').onclick=()=>$('#detail').close();
+$('#detail').onclose=()=>{detailRequest?.abort();$('#info').replaceChildren();$('#dt').textContent=''};
+filters.onsubmit=e=>{e.preventDefault();connection?load():openConfig()};
+filters.onreset=()=>setTimeout(()=>load(),0);
+page(1);
+</script>
+</body>
+</html>
